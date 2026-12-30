@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18161f">
+  <meta name="description" content="5人の指揮官と学校の装備・施設でゾンビやモンスターの波を防ぎ切る、放課後タワーディフェンスゲーム。">
+  <meta property="og:title" content="SCHOOL DEFENSE — 放課後防衛戦">
+  <meta property="og:description" content="教室・理科室・夜の体育館を舞台に、チョーク砲台やテスラコイルを設置して防衛するタワーディフェンス。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://minigame.apli.me/defense/">
+  <meta property="og:image" content="https://minigame.apli.me/assets/title-hallway.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>SCHOOL DEFENSE — 放課後防衛戦</title>
+  <link rel="stylesheet" href="style.css?v=7026f7711aeb">
+  <meta name="adsense-h5-client" content="" data-test="on">
+  <meta name="ranking-api" content="">
+  <meta name="ranking-firestore" content="afterclass-minigame">
+  <meta name="minigame-id" content="defense">
+  <script defer src="../analytics.js?v=82cf7414eace"></script>
+  <script defer src="../stats.js?v=63da64abf611"></script>
+  <script defer src="../ads.js?v=75648747812b"></script>
+  <script defer src="../social.js?v=7c620fc03ed4"></script>
+  <script defer src="../reactions.js?v=7b0cea4858b4"></script>
+  <script defer src="stages.js?v=451364918712"></script>
+  <script defer src="art.js?v=7e1e68c0d16b"></script>
+  <script defer src="music.js?v=0ba7d1546efd"></script>
+  <script defer src="game.js?v=8947373387c7"></script>
+  <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+  <main class="shell" data-screen="title">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🛡️</span>
+        <div class="brand-text">
+          <h1>SCHOOL DEFENSE</h1>
+          <p>放課後防衛戦</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="button" id="portal-link" href="../">ゲーム一覧</a>
+        <button type="button" class="button" id="title-back" hidden>タイトル</button>
+        <button type="button" class="button" id="bgm" aria-pressed="true">BGM ON</button>
+        <button type="button" class="button" id="sound" aria-pressed="true">SE ON</button>
+        <button type="button" class="button" id="voice-toggle" aria-pressed="true">VOICE ON</button>
+        <button type="button" class="button" id="help">あそびかた</button>
+      </div>
+    </header>
+
+    <div id="title-screen">
+      <section class="title-hero" aria-labelledby="title-heading">
+        <img class="title-illustration" src="../assets/title-hallway.webp" alt="" width="1536" height="1024" fetchpriority="high">
+        <div class="title-content">
+          <span class="title-badge">TOWER DEFENSE</span>
+          <h1 id="title-heading"><span>SCHOOL</span> <span>DEFENSE</span></h1>
+          <p class="title-subtitle">放課後防衛戦</p>
+          <p class="title-summary">教室・理科室・夜の体育館へ押し寄せるゾンビとモンスター。<br>5人の指揮官と学校の装備・施設で最終Waveまで守り抜け。</p>
+          <div class="difficulty-switch" role="group" aria-label="難易度選択">
+            <button type="button" class="diff-btn active" id="diff-normal" data-diff="normal">NORMAL</button>
+            <button type="button" class="diff-btn hard" id="diff-hard" data-diff="hard">HARD 🔥</button>
+          </div>
+          <p class="difficulty-note" id="difficulty-note">標準バランス。まずはここから全ステージ制覇を目指そう。</p>
+          <div class="title-cta-row">
+            <button type="button" class="button primary title-start" id="resume-game" hidden>つづきから遊ぶ ▶</button>
+            <button type="button" class="button primary title-start" id="start-game">防衛を開始する ▶</button>
+            <button type="button" class="button title-secondary" id="choose-commander">指揮官を選ぶ</button>
+          </div>
+          <div class="title-social-row">
+            <button type="button" class="button" id="choose-player">👤 NAME：ゲスト</button>
+            <button type="button" class="button" id="open-ranking">🏆 全国ランキング</button>
+          </div>
+        </div>
+        <div class="title-commander-card" id="title-commander-card">
+          <img id="title-commander-img" src="../assets/hero-0.webp" alt="">
+          <div class="title-commander-info">
+            <span class="mini-label">現在の指揮官</span>
+            <strong id="title-commander-name">スミレ</strong>
+            <small id="title-commander-passive">全施設の射程 +12%</small>
+          </div>
+        </div>
+      </section>
+
+      <nav class="title-stages" aria-label="ステージを選ぶ">
+        <h2>ステージ選択（1ステージ 約2〜5分）</h2>
+        <div class="stage-card-grid" id="title-stage-list"></div>
+      </nav>
+      <footer class="site-footer">
+        <a href="../afterclass/">AFTER CLASS（ステルス）を遊ぶ</a>
+        <span>·</span>
+        <a href="../privacy.html">プライバシー</a>
+      </footer>
+    </div>
+
+    <div id="game-screen" hidden>
+      <div class="layout">
+        <section class="play panel" aria-labelledby="stage-heading">
+          <header class="play-header">
+            <h2 id="stage-heading">
+              <span class="stage-index"><span>STAGE</span><strong id="stage-number">01</strong></span>
+              <span id="stage-title">1F 教室と廊下</span>
+              <span class="diff-pill" id="difficulty-badge" hidden>HARD</span>
+            </h2>
+            <div class="play-actions">
+              <button type="button" class="button" id="debug-menu" hidden>DEBUG</button>
+              <button type="button" class="button landscape-toggle-btn" id="landscape-toggle" aria-pressed="false">📱 横画面</button>
+              <button type="button" class="button fullscreen-toggle-btn" id="fullscreen-toggle" aria-pressed="false">⛶ 全画面</button>
+              <button type="button" class="button" id="save-now">💾 セーブ</button>
+              <button type="button" class="button" id="speed-toggle" aria-pressed="false">1x</button>
+              <button type="button" class="button" id="pause-toggle" aria-pressed="false">一時停止</button>
+              <button type="button" class="button" id="restart-stage">やり直す</button>
+            </div>
+          </header>
+
+          <div class="status-strip">
+            <div class="base-meter" id="base-meter">
+              <img class="base-castle-img" id="base-castle-img" alt="自軍の城">
+              <div class="base-meter-body">
+                <div class="base-meter-top">
+                  <span id="base-owner-label">スミレの城</span>
+                  <strong id="stat-lives">12 / 12</strong>
+                </div>
+                <div class="base-meter-track"><div class="base-meter-fill" id="base-hp-fill"></div></div>
+              </div>
+            </div>
+            <div class="stat-pill wave"><span>WAVE</span><strong id="stat-wave">0 / 6</strong></div>
+            <div class="stat-pill kills"><span>撃破</span><strong id="stat-kills">0</strong></div>
+            <button type="button" class="button primary wave-btn" id="next-wave">Wave 1 開始 ▶</button>
+          </div>
+
+          <div class="boss-bar-wrap" id="boss-bar-wrap" hidden>
+            <span class="boss-label" id="boss-name">BOSS</span>
+            <div class="boss-track"><div class="boss-fill" id="boss-fill"></div></div>
+          </div>
+
+          <div class="rx-dock-wrap" id="rx-dock-wrap">
+            <div class="rx-dock" id="rx-dock" aria-live="polite"></div>
+            <div class="skill-cutin" id="skill-cutin" hidden>
+              <img id="cutin-img" src="../assets/hero-0.webp" alt="">
+              <div class="cutin-text">
+                <span class="cutin-label">COMMANDER SKILL</span>
+                <strong id="cutin-title">超音速チャイム共鳴</strong>
+              </div>
+            </div>
+            <div class="arena-toast" id="toast" role="status" hidden></div>
+          </div>
+
+          <div class="arena">
+            <canvas id="map" aria-label="学校防衛マップ。タップまたはクリックして防衛施設を設置・強化できます。"></canvas>
+            <div class="combo-badge" id="combo-badge" hidden><span class="combo-num" id="combo-num">5</span><span class="combo-label">COMBO!</span></div>
+          </div>
+
+          <div class="terrain-legend" id="terrain-legend"></div>
+          <div class="wave-hint" id="wave-hint">設備を選んでマスをタップで設置。準備ができたら「Wave開始」を押そう。</div>
+        </section>
+
+        <aside class="hud" aria-label="指揮官と設備パネル">
+          <section class="panel commander-panel">
+            <div class="commander-row">
+              <img class="commander-avatar" id="hud-commander-img" src="../assets/hero-0.webp" alt="">
+              <div class="commander-meta">
+                <div class="commander-title-row">
+                  <strong id="hud-commander-name">スミレ</strong>
+                  <span class="role-tag" id="hud-commander-role">放送委員</span>
+                </div>
+                <small id="hud-commander-passive">全施設の射程 +12%</small>
+              </div>
+            </div>
+            <button type="button" class="button skill-btn" id="commander-skill">
+              <span class="skill-head"><strong id="skill-name">校内放送チャイム</strong><span id="skill-cd">READY</span></span>
+              <small id="skill-desc">8秒間、全敵を40%減速＆全施設の攻撃速度 +25%</small>
+            </button>
+          </section>
+
+          <section class="panel palette-panel">
+            <div class="gold-wallet" id="gold-wallet">
+              <div class="wallet-top">
+                <div class="wallet-left">
+                  <span class="wallet-coin" aria-hidden="true">🪙</span>
+                  <span class="wallet-label">部費</span>
+                  <strong class="wallet-amount" id="stat-gold">200</strong>
+                  <span class="wallet-delta" id="wallet-delta" hidden>+15</span>
+                </div>
+                <span class="wallet-target" id="wallet-target">装備を選んで設置</span>
+              </div>
+              <div class="wallet-track">
+                <div class="wallet-fill" id="wallet-fill"></div>
+              </div>
+            </div>
+            <button type="button" class="button repair-all-btn" id="repair-all-btn" hidden>🔧 損傷した装備を修理 (0)</button>
+            <div class="panel-heading">
+              <h2>装備・施設を設置</h2>
+              <span class="mini-hint">キー 1〜6 / タップ</span>
+            </div>
+            <div class="tower-grid" id="tower-palette"></div>
+          </section>
+
+          <section class="panel inspector-panel" id="inspector-panel">
+            <div class="panel-heading">
+              <h2 id="inspector-title">施設の詳細</h2>
+              <button type="button" class="button tiny" id="clear-selection" hidden>選択解除</button>
+            </div>
+            <div id="inspector-body" class="inspector-body">
+              <p class="muted">上のリストから設備を選んでマップに設置するか、設置済みの施設をタップすると強化・売却できます。</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="commander-dialog" aria-labelledby="commander-dialog-title">
+    <h2 id="commander-dialog-title">指揮官を選択</h2>
+    <p class="dialog-sub">5人それぞれ異なるパッシブ特性と必殺スキルを持っています。</p>
+    <div class="commander-grid" id="commander-grid"></div>
+    <div class="dialog-actions">
+      <button type="button" class="button" id="close-commander">閉じる</button>
+    </div>
+  </dialog>
+
+  <dialog id="name-dialog" aria-labelledby="name-dialog-title">
+    <h2 id="name-dialog-title">プレイヤー名（NAME）登録</h2>
+    <p class="dialog-sub">全国ランキングやセーブデータに表示される名前を登録してください（1〜16文字）。Cookieとブラウザに保存されます。</p>
+    <form id="name-form" class="name-form">
+      <input type="text" id="player-name-input" maxlength="16" placeholder="例：スミレ推し / 放課後マスター" autocomplete="nickname" required>
+      <div class="dialog-actions">
+        <button type="button" class="button" id="skip-name">ゲストで続ける</button>
+        <button type="submit" class="button primary">この名前で保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="ranking-dialog" aria-labelledby="ranking-dialog-title">
+    <div class="ranking-head">
+      <h2 id="ranking-dialog-title">🏆 全国ランキング</h2>
+      <span class="ranking-status" id="ranking-status">読み込み中...</span>
+    </div>
+    <div class="ranking-tabs" id="ranking-diff-tabs">
+      <button type="button" class="button tiny active" data-rdiff="normal">NORMAL</button>
+      <button type="button" class="button tiny" data-rdiff="hard">HARD 🔥</button>
+    </div>
+    <div class="ranking-tabs" id="ranking-board-tabs">
+      <button type="button" class="button tiny active" data-rboard="s-0">STAGE 01</button>
+      <button type="button" class="button tiny" data-rboard="s-1">STAGE 02</button>
+      <button type="button" class="button tiny" data-rboard="s-2">STAGE 03</button>
+      <button type="button" class="button tiny" data-rboard="all">総合</button>
+    </div>
+    <div class="ranking-list" id="ranking-list"></div>
+    <div class="dialog-actions">
+      <button type="button" class="button" id="refresh-ranking">更新</button>
+      <button type="button" class="button primary" id="close-ranking">とじる</button>
+    </div>
+  </dialog>
+
+  <dialog id="overlay" aria-labelledby="overlay-title">
+    <div id="confetti" aria-hidden="true"></div>
+    <div class="dialog-shell">
+      <h2 id="overlay-title"></h2>
+      <p id="overlay-description"></p>
+      <div id="overlay-details"></div>
+      <div id="overlay-actions" class="dialog-actions"></div>
+    </div>
+  </dialog>
+</body>
+</html>

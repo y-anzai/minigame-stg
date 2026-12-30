@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#191521">
+  <meta name="description" content="AFTER CLASS、SCHOOL DEFENSE、SCHOOL CONQUEST。放課後の学校を舞台にした3つのブラウザゲーム。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AFTER SCHOOL ARCADE — ゲームセレクト">
+  <meta property="og:description" content="ステルス、防衛戦、陣取り戦から、遊びたいゲームを選ぼう。">
+  <meta property="og:url" content="https://minigame.apli.me/">
+  <meta property="og:image" content="https://minigame.apli.me/assets/arcade-afterclass.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>[STG] AFTER SCHOOL ARCADE — テスト環境</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="arcade.css">
+  <meta name="minigame-id" content="portal">
+  <script defer src="analytics.js"></script>
+  <script defer src="stats.js"></script>
+  <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+  <main class="arcade">
+    <header class="masthead">
+      <div>
+        <h1><span>AFTER SCHOOL</span> <span>ARCADE</span><span class="env-badge">STG</span></h1>
+        <p>ステージング検証環境（全3ゲームテスト用）</p>
+      </div>
+      <div class="live-telemetry" aria-label="サイトのプレイ状況" aria-live="polite">
+        <div class="telemetry-pill live">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="telemetry-label">現在プレイ中</span>
+          <strong id="portal-live-online">—人</strong>
+        </div>
+        <div class="telemetry-pill plays">
+          <span class="telemetry-label">累計プレイ</span>
+          <strong id="portal-total-plays">—回</strong>
+        </div>
+      </div>
+    </header>
+
+    <nav class="game-select" aria-label="ゲームセレクト">
+      <a class="game stealth" href="./afterclass/" aria-labelledby="afterclass-title" aria-describedby="afterclass-description">
+        <div class="game-picture">
+          <img src="assets/arcade-afterclass.webp" alt="" width="1080" height="720" fetchpriority="high">
+        </div>
+        <div class="game-caption">
+          <span class="game-genre">ステルスアクション</span>
+          <h2 id="afterclass-title" lang="en">AFTER CLASS</h2>
+          <p id="afterclass-description">段ボールに隠れ、教室から夜の港まで巡回の目をかいくぐる。</p>
+          <div class="game-meta">
+            <span>全12面・オンラインランキング</span>
+            <div class="card-stats">
+              <span class="card-stat online" data-stat-online="afterclass">0人プレイ中</span>
+              <span class="card-stat plays" data-stat-plays="afterclass">—回プレイ</span>
+            </div>
+            <span class="game-play" aria-hidden="true">遊ぶ</span>
+          </div>
+        </div>
+      </a>
+
+      <a class="game defense" href="./defense/" aria-labelledby="defense-title" aria-describedby="defense-description">
+        <div class="game-picture">
+          <img src="assets/arcade-defense.webp" alt="" width="900" height="600">
+        </div>
+        <div class="game-caption">
+          <span class="game-genre">タワーディフェンス</span>
+          <h2 id="defense-title" lang="en">SCHOOL DEFENSE</h2>
+          <p id="defense-description">学校の備品で防衛線を組み、押し寄せるモンスターを防ぐ。</p>
+          <div class="card-stats">
+            <span class="card-stat online" data-stat-online="defense">0人プレイ中</span>
+            <span class="card-stat plays" data-stat-plays="defense">—回プレイ</span>
+          </div>
+          <span class="game-play" aria-hidden="true">遊ぶ</span>
+        </div>
+      </a>
+
+      <a class="game conquest" href="./conquest/" aria-labelledby="conquest-title" aria-describedby="conquest-description">
+        <div class="game-picture">
+          <img src="assets/arcade-conquest.webp" alt="" width="900" height="600">
+        </div>
+        <div class="game-caption">
+          <span class="game-genre">リアルタイム陣取り</span>
+          <h2 id="conquest-title" lang="en">SCHOOL CONQUEST</h2>
+          <p id="conquest-description">全16面・炎氷雷ドラゴン・全国ランキング＆友人対人戦に対応したリアルタイム陣取り！</p>
+          <div class="card-stats">
+            <span class="card-stat online" data-stat-online="conquest">0人プレイ中</span>
+            <span class="card-stat plays" data-stat-plays="conquest">—回プレイ</span>
+          </div>
+          <span class="game-play" aria-hidden="true">遊ぶ</span>
+        </div>
+      </a>
+    </nav>
+
+    <footer><a href="./privacy.html">プライバシーポリシー</a></footer>
+  </main>
+</body>
+</html>

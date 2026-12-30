@@ -1,0 +1,391 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("assets/fonts/barlow-condensed-latin-800-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --page: #191521;
+  --paper: #fff0d9;
+  --muted: #d4c6df;
+  font-family: "Hiragino Sans", "Yu Gothic UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
+  color: var(--paper);
+  background: radial-gradient(ellipse at 38% 0%, #3b2a43 0%, transparent 54%), var(--page);
+}
+
+::selection {
+  background: #ffd78e;
+  color: #251928;
+}
+
+a:focus-visible {
+  outline: 3px solid #ffe7b7;
+  outline-offset: 4px;
+}
+
+.arcade {
+  width: min(1184px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: clamp(33px, 6vw, 76px) 0 26px;
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-bottom: clamp(25px, 4vw, 42px);
+  padding-bottom: 18px;
+  border-bottom: 1px solid #b492b758;
+}
+
+h1, h2 {
+  margin: 0;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-weight: 800;
+  font-style: italic;
+}
+
+h1 {
+  font-size: clamp(3rem, 7vw, 6rem);
+  letter-spacing: -.022em;
+  line-height: .93;
+}
+
+h1 span { white-space: nowrap; }
+h1 span:last-child { color: #ffd78e; }
+
+.masthead p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: .94rem;
+  font-weight: 600;
+}
+
+.live-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #251d32cc;
+  border: 1px solid #65527f;
+  font-size: .82rem;
+  color: var(--muted);
+}
+
+.telemetry-pill.live {
+  border-color: #4bd89780;
+  background: #172d28cc;
+}
+
+.telemetry-pill strong {
+  color: var(--paper);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.18rem;
+  letter-spacing: .02em;
+}
+
+.telemetry-pill.live strong { color: #7ef2ba; }
+.telemetry-pill.plays strong { color: #ffd78e; }
+
+.live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #55e8a4;
+  box-shadow: 0 0 0 0 #55e8a488;
+  animation: livePulse 1.8s infinite;
+}
+
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 #55e8a488; }
+  70% { box-shadow: 0 0 0 7px #55e8a400; }
+  100% { box-shadow: 0 0 0 0 #55e8a400; }
+}
+
+.card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 9px;
+}
+
+.stealth .card-stats { margin-top: 0; }
+
+.card-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #14101db8;
+  border: 1px solid #ffffff22;
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.card-stat.online::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7f7894;
+}
+
+.card-stat.online.is-active {
+  color: #8df5c3;
+  border-color: #55e8a455;
+  background: #132c25cc;
+}
+
+.card-stat.online.is-active::before {
+  background: #55e8a4;
+  box-shadow: 0 0 6px #55e8a4;
+}
+
+.card-stat.plays {
+  color: #ffe3ab;
+  border-color: #ffd78e38;
+}
+
+.game-select {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.game-select.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-select.single .stealth {
+  grid-row: auto;
+  min-height: clamp(380px, 52vw, 540px);
+}
+
+.env-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #4d2638;
+  border: 1px solid #ff8aa4;
+  color: #ffd8e0;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  vertical-align: middle;
+  margin-left: 10px;
+}
+
+.game {
+  --accent: #ffd78e;
+  --card: #2a1d31;
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  color: var(--paper);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--card));
+  border-radius: 10px;
+  box-shadow: 0 14px 25px #0e09154d;
+  isolation: isolate;
+}
+
+.game-picture { overflow: hidden; }
+
+.game-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .24s ease-out;
+}
+
+.game:hover img { transform: scale(1.025); }
+.game:hover { border-color: var(--accent); }
+
+.stealth {
+  grid-row: span 2;
+  min-height: 570px;
+  align-items: end;
+}
+
+.stealth .game-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+.stealth img { object-position: 72% center; }
+
+.stealth::before {
+  content: "";
+  position: absolute;
+  inset: 25% 0 0;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent, #1b1324f5 70%, #1b1324);
+}
+
+.game-caption { padding: 16px 18px; }
+.stealth .game-caption { padding: clamp(18px, 3vw, 32px); }
+
+.game-genre {
+  display: block;
+  color: var(--accent);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+
+.game h2 {
+  color: var(--paper);
+  font-size: clamp(2.1rem, 3.5vw, 3.45rem);
+  line-height: .94;
+  margin: 5px 0 8px;
+}
+
+.stealth h2 { font-size: clamp(3.6rem, 6.7vw, 6rem); }
+
+.game p {
+  max-width: 33em;
+  margin: 0;
+  line-height: 1.55;
+  font-size: .83rem;
+  color: var(--muted);
+}
+
+.game-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 15px;
+  font-size: .78rem;
+  color: var(--muted);
+}
+
+.game-play {
+  display: inline-flex;
+  min-width: 70px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 12px;
+  color: #211929;
+  border-radius: 5px;
+  background: var(--accent);
+  font-size: .8rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.game-play::after {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: rotate(45deg);
+  content: "";
+}
+
+.stealth .game-play { order: -1; }
+.defense { --accent: #aee4bd; --card: #1c2e30; }
+.conquest { --accent: #c5bcfb; --card: #27243a; }
+
+.defense .game-picture, .conquest .game-picture {
+  height: clamp(132px, 14vw, 168px);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 27%, var(--card));
+}
+
+.defense img { object-position: center 54%; }
+.conquest img { object-position: center 46%; }
+
+.defense .game-caption, .conquest .game-caption {
+  position: relative;
+  padding-right: 98px;
+}
+
+.defense .game-play, .conquest .game-play {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+}
+
+footer {
+  margin-top: 21px;
+  text-align: right;
+  font-size: .76rem;
+}
+
+footer a {
+  padding: 9px 0;
+  display: inline-block;
+  color: var(--muted);
+  text-underline-offset: .25em;
+}
+
+@media (max-width: 920px) and (min-width: 641px) {
+  .arcade { width: calc(100% - 40px); }
+  .game-select { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
+  .defense .game-caption, .conquest .game-caption { padding-right: 13px; }
+  .defense .game-play, .conquest .game-play { position: static; margin-top: 9px; }
+}
+
+@media (max-width: 640px) {
+  .arcade { width: calc(100% - 30px); padding-top: 34px; }
+  .masthead { gap: 9px; margin-bottom: 20px; padding-bottom: 13px; }
+  h1 { font-size: clamp(2.85rem, 10vw, 4.3rem); }
+  .masthead p { font-size: .83rem; }
+  .game-select { grid-template-columns: 1fr; gap: 13px; }
+  .stealth { grid-row: auto; min-height: clamp(315px, 84vw, 450px); }
+  .stealth img { object-position: 73% center; }
+  .stealth .game-caption { padding: 15px; }
+  .stealth h2 { font-size: clamp(3.35rem, 13vw, 5rem); }
+  .game-meta { gap: 7px 12px; margin-top: 10px; font-size: .72rem; }
+  .game-caption { padding: 14px; }
+  .game p { font-size: .8rem; }
+  .defense .game-picture, .conquest .game-picture { height: clamp(142px, 42vw, 238px); }
+  .defense .game-caption, .conquest .game-caption { padding-right: 87px; }
+  .defense .game-play, .conquest .game-play { right: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-picture img { transition: none; }
+  .game:hover img { transform: none; }
+}
+
+@media (max-width: 375px) {
+  .arcade {
+    width: 100%;
+    padding: max(20px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  h1 { font-size: clamp(2.1rem, 11vw, 2.8rem); }
+  .stealth h2 { font-size: clamp(2.4rem, 12vw, 3.3rem); }
+}

@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18161f">
+  <meta name="description" content="5人の指揮官を率いて拠点を奪い合うリアルタイム陣取りストラテジー。炎・氷・雷の3属性ドラゴン、全16ステージ、全国ランキング、友人オンライン対人戦に対応！">
+  <meta property="og:title" content="SCHOOL CONQUEST — 陣取り戦＆中世ファンタジー">
+  <meta property="og:description" content="全16ステージ・3属性ドラゴン・全国ランキング・友人オンライン対人戦対応のリアルタイム陣取りゲーム。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://minigame.apli.me/conquest/">
+  <meta property="og:image" content="https://minigame.apli.me/conquest/assets/rooftop.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>SCHOOL CONQUEST — 校内陣取り戦</title>
+  <link rel="stylesheet" href="style.css?v=0ca44c183690">
+  <meta name="adsense-h5-client" content="" data-test="on">
+  <meta name="ranking-api" content="">
+  <meta name="ranking-firestore" content="afterclass-minigame">
+  <meta name="minigame-id" content="conquest">
+  <script defer src="../analytics.js?v=82cf7414eace"></script>
+  <script defer src="../stats.js?v=63da64abf611"></script>
+  <script defer src="../ads.js?v=75648747812b"></script>
+  <script defer src="../social.js?v=7c620fc03ed4"></script>
+  <script defer src="../reactions.js?v=7b0cea4858b4"></script>
+  <script defer src="stages.js?v=68d8254353be"></script>
+  <script defer src="fantasy-stages.js?v=5c0bb09df3e0"></script>
+  <script defer src="fantasy-art.js?v=9c6cec4c736f"></script>
+  <script defer src="music.js?v=9050e7da2ba2"></script>
+  <script defer src="pvp.js?v=eb10ec9b8d17"></script>
+  <script defer src="game.js?v=76de3f0113ba"></script>
+  <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+  <main class="shell" data-screen="title">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">⚔️</span>
+        <div class="brand-text">
+          <h1>SCHOOL CONQUEST</h1>
+          <p id="brand-subtitle">校内陣取り戦</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="button" id="portal-link" href="../">ゲーム一覧</a>
+        <button type="button" class="button" id="title-back" hidden>タイトル</button>
+        <button type="button" class="button" id="choose-player">👤 ゲスト</button>
+        <button type="button" class="button" id="open-ranking">🏆 ランキング</button>
+        <button type="button" class="button" id="bgm" aria-pressed="true">BGM ON</button>
+        <button type="button" class="button" id="sound" aria-pressed="true">SE ON</button>
+        <button type="button" class="button" id="voice-toggle" aria-pressed="true">VOICE ON</button>
+        <button type="button" class="button" id="help">あそびかた</button>
+      </div>
+    </header>
+
+    <div id="title-screen">
+      <section class="title-hero" aria-labelledby="title-heading">
+        <img class="title-illustration" src="assets/rooftop.webp" alt="" width="624" height="390" fetchpriority="high">
+        <div class="title-content">
+          <span class="title-badge">TERRITORY RTS</span>
+          <h1 id="title-heading"><span>SCHOOL</span> <span>CONQUEST</span></h1>
+          <div class="campaign-switch" role="group" aria-label="ゲームモード">
+            <button type="button" class="button campaign-btn" data-campaign="school" aria-pressed="true">校内陣取り戦（全8面）</button>
+            <button type="button" class="button campaign-btn" data-campaign="fantasy" aria-pressed="false">中世ファンタジー（全8面）</button>
+          </div>
+          <p class="title-summary" id="campaign-summary">自拠点からCPUの拠点へ軍勢を送り、数字を削り合って校舎を制圧せよ。<br>複数拠点をなぞって一斉総攻撃、拠点Lvアップ、指揮官の必殺技で逆転を狙え！</p>
+          <div class="difficulty-switch" role="group" aria-label="難易度選択">
+            <button type="button" class="diff-btn active" id="diff-normal" data-diff="normal">NORMAL</button>
+            <button type="button" class="diff-btn hard" id="diff-hard" data-diff="hard">HARD 🔥</button>
+          </div>
+          <p class="difficulty-note" id="difficulty-note">標準バランス。CPUの隙を突いて全8ステージ制覇を目指そう。</p>
+          <div class="title-cta-row">
+            <button type="button" class="button primary title-start" id="start-game">出撃する ▶</button>
+            <button type="button" class="button pvp-cta title-secondary" id="open-pvp">⚔️ 友人対戦（PvP）</button>
+            <button type="button" class="button title-secondary" id="choose-commander">指揮官を選ぶ</button>
+          </div>
+        </div>
+        <div class="title-commander-card" id="title-commander-card">
+          <img id="title-commander-img" src="../assets/hero-0.webp" alt="">
+          <div class="title-commander-info">
+            <span class="mini-label">現在の指揮官</span>
+            <strong id="title-commander-name">スミレ</strong>
+            <small id="title-commander-passive">味方の行軍速度 +20%</small>
+            <small class="title-equipped-skill" id="title-equipped-skill" hidden></small>
+          </div>
+        </div>
+      </section>
+
+      <nav class="title-stages" aria-label="ステージを選ぶ">
+        <h2 id="stage-list-heading">アーケード・ステージ選択（全8面・最大4勢力乱戦）</h2>
+        <div class="stage-card-grid" id="title-stage-list"></div>
+      </nav>
+
+      <footer class="site-footer">
+        <a href="../afterclass/">AFTER CLASS（ステルス）</a>
+        <span>·</span>
+        <a href="../defense/">SCHOOL DEFENSE（防衛戦）</a>
+        <span>·</span>
+        <a href="../privacy.html">プライバシー</a>
+      </footer>
+    </div>
+
+    <div id="game-screen" hidden>
+      <div class="layout">
+        <section class="play panel" aria-labelledby="stage-heading">
+          <header class="play-header">
+            <h2 id="stage-heading">
+              <span class="stage-index"><span>STAGE</span><strong id="stage-number">01</strong></span>
+              <span id="stage-title">1F 教室フロア</span>
+              <span class="diff-pill" id="difficulty-badge" hidden>HARD</span>
+              <span class="pvp-pill" id="pvp-badge" hidden>PvP</span>
+            </h2>
+            <div class="play-actions">
+              <button type="button" class="button" id="debug-menu" hidden>DEBUG</button>
+              <button type="button" class="button landscape-toggle-btn" id="landscape-toggle" aria-pressed="false">📱 横画面</button>
+              <button type="button" class="button fullscreen-toggle-btn" id="fullscreen-toggle" aria-pressed="false">⛶ 全画面</button>
+              <button type="button" class="button" id="speed-toggle">1x</button>
+              <button type="button" class="button" id="pause-toggle" aria-pressed="false">一時停止</button>
+              <button type="button" class="button" id="restart-stage">やり直す</button>
+            </div>
+          </header>
+
+          <!-- PvP Match Banner -->
+          <div class="pvp-banner" id="pvp-banner" hidden>
+            <span class="pvp-side p1" id="pvp-p1-label">P1 蒼軍</span>
+            <span class="pvp-vs" id="pvp-mode-label">VS</span>
+            <span class="pvp-side p2" id="pvp-p2-label">P2 紅軍</span>
+          </div>
+
+          <!-- Local 2P (P2 Red) Compact Controls -->
+          <div class="p2-local-bar" id="p2-local-bar" hidden>
+            <span class="p2-tag">P2 紅軍</span>
+            <button type="button" class="button tiny p2-skill-btn" id="p2-skill-btn">必殺技 <span id="p2-skill-cd">READY</span></button>
+            <button type="button" class="button tiny" id="p2-upgrade-btn" disabled>⬆ 強化</button>
+            <button type="button" class="button tiny" id="p2-train-btn" hidden disabled>⚔ 訓練</button>
+            <div class="p2-troop-strip" id="p2-troop-strip" hidden></div>
+          </div>
+
+          <div class="power-bar-wrap" aria-label="勢力バランス">
+            <div class="power-bar" id="power-bar"></div>
+            <div class="power-legend" id="power-legend"></div>
+          </div>
+
+          <div class="rx-dock-wrap" id="rx-dock-wrap">
+            <div class="rx-dock" id="rx-dock" aria-live="polite"></div>
+            <div class="skill-cutin" id="skill-cutin" hidden>
+              <img id="cutin-img" src="../assets/hero-0.webp" alt="">
+              <div class="cutin-text">
+                <span class="cutin-label" id="cutin-label">COMMANDER SKILL</span>
+                <strong id="cutin-title">校内一斉号令</strong>
+              </div>
+            </div>
+            <div class="arena-toast" id="toast" role="status" hidden></div>
+          </div>
+
+          <div class="arena">
+            <canvas id="map" width="640" height="400" aria-label="校内陣取りマップ。自拠点から敵・中立拠点へドラッグして出撃できます。"></canvas>
+            <div class="combo-badge" id="combo-badge" hidden>
+              <span class="combo-num" id="combo-num">2</span>
+              <span class="combo-label">制圧COMBO!</span>
+            </div>
+          </div>
+
+          <div class="control-strip">
+            <div class="ratio-group" role="group" aria-label="出撃割合">
+              <span class="ratio-label">出撃率</span>
+              <button type="button" class="ratio-btn active" data-ratio="0.5">50%</button>
+              <button type="button" class="ratio-btn" data-ratio="0.75">75%</button>
+              <button type="button" class="ratio-btn" data-ratio="1">100%</button>
+            </div>
+            <div class="tactic-group">
+              <button type="button" class="button tactic-btn" id="all-attack-btn" title="敵拠点なら全自拠点から総攻撃、味方拠点なら全自拠点から増援集合">⚔️ 総攻撃 / 集合</button>
+              <button type="button" class="button tactic-btn upgrade-quick" id="upgrade-selected-btn" disabled>⬆ 拠点強化</button>
+              <button type="button" class="button tactic-btn upgrade-quick" id="train-selected-btn" hidden disabled>⚔ 兵を訓練</button>
+            </div>
+          </div>
+
+          <section class="troop-panel" id="troop-panel" aria-label="出撃する兵種" hidden>
+            <div class="troop-picker" id="troop-picker" role="group" aria-label="兵種を選択"></div>
+            <p class="troop-matchup" id="troop-matchup" aria-live="polite"></p>
+            <p class="dragon-status" id="dragon-status" aria-live="polite" hidden></p>
+          </section>
+
+          <div class="stage-hint" id="stage-hint">自拠点から敵・中立拠点へドラッグで出撃！複数拠点をなぞって一斉攻撃もできるよ。</div>
+        </section>
+
+        <aside class="hud" aria-label="指揮官と戦況パネル">
+          <section class="panel commander-panel">
+            <div class="commander-row">
+              <img class="commander-avatar" id="hud-commander-img" src="../assets/hero-0.webp" alt="">
+              <div class="commander-meta">
+                <div class="commander-title-row">
+                  <strong id="hud-commander-name">スミレ</strong>
+                  <span class="role-tag" id="hud-commander-role">放送委員</span>
+                </div>
+                <small id="hud-commander-passive">味方の行軍速度 +20%</small>
+              </div>
+            </div>
+            <button type="button" class="button skill-btn" id="commander-skill">
+              <span class="skill-head"><strong id="skill-name">校内一斉号令</strong><span id="skill-cd">READY</span></span>
+              <small id="skill-desc">8秒間、全味方の行軍速度 +55%＆全拠点の生産速度 +50%</small>
+            </button>
+          </section>
+
+          <section class="panel stats-panel">
+            <div class="panel-heading">
+              <h2>戦況ステータス</h2>
+              <span class="mini-hint" id="stat-time">00:00</span>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-box blue"><span>自拠点</span><strong id="stat-bases">1 / 7</strong></div>
+              <div class="stat-box amber"><span>総兵力</span><strong id="stat-troops">28</strong></div>
+              <div class="stat-box mint"><span>制圧数</span><strong id="stat-captures">0</strong></div>
+              <div class="stat-box danger"><span>敵残り</span><strong id="stat-enemies">1</strong></div>
+            </div>
+          </section>
+
+          <section class="panel inspector-panel" id="inspector-panel">
+            <img class="base-art-preview" id="inspector-portrait" alt="" hidden>
+            <div class="panel-heading">
+              <h2 id="inspector-title">拠点ガイド</h2>
+              <span class="mini-hint" id="inspector-hint">ダブルタップで強化</span>
+            </div>
+            <div id="inspector-body" class="inspector-body">
+              <div class="type-legend">
+                <div><strong>🏫 教室</strong><span>標準拠点（バランス型）</span></div>
+                <div><strong>⚡ 部室</strong><span>生産速度 1.5倍！最優先で確保</span></div>
+                <div><strong>🛡️ 要塞</strong><span>防御力 1.45倍・上限大</span></div>
+                <div><strong>📡 放送塔</strong><span>周囲の敵行軍隊を自動迎撃</span></div>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <!-- Player Name Modal -->
+  <div class="modal-backdrop" id="name-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+      <div class="modal-head">
+        <h2 id="name-modal-title">プレイヤー名を設定</h2>
+        <button type="button" class="button tiny" id="close-name-modal">閉じる</button>
+      </div>
+      <p class="muted">全国ランキングや友人対戦（PvP）で表示される名前です（最大16文字）。</p>
+      <form id="name-form" class="name-form">
+        <input type="text" id="player-name-input" class="text-input" maxlength="16" placeholder="プレイヤー名（例：スミレ推し）" autocomplete="nickname">
+        <button type="submit" class="button primary">保存する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- National Ranking Modal -->
+  <div class="modal-backdrop" id="ranking-modal" hidden>
+    <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="ranking-modal-title">
+      <div class="modal-head">
+        <h2 id="ranking-modal-title">🏆 全国ランキング</h2>
+        <button type="button" class="button tiny" id="close-ranking-modal">閉じる</button>
+      </div>
+      <div class="ranking-tabs-row">
+        <div class="tab-group" id="ranking-campaign-tabs">
+          <button type="button" class="tab-btn active" data-rcamp="school">校内陣取り戦</button>
+          <button type="button" class="tab-btn" data-rcamp="fantasy">中世ファンタジー</button>
+        </div>
+        <div class="tab-group" id="ranking-diff-tabs">
+          <button type="button" class="tab-btn active" data-rdiff="normal">NORMAL</button>
+          <button type="button" class="tab-btn hard" data-rdiff="hard">HARD 🔥</button>
+        </div>
+      </div>
+      <div class="tab-group board-tabs" id="ranking-board-tabs"></div>
+      <div class="ranking-meta-row">
+        <span class="mini-hint" id="ranking-status">読み込み中...</span>
+        <button type="button" class="button tiny" id="ranking-edit-name">名前変更</button>
+      </div>
+      <div class="ranking-list" id="ranking-list"></div>
+    </div>
+  </div>
+
+  <!-- Friend PvP Modal -->
+  <div class="modal-backdrop" id="pvp-modal" hidden>
+    <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="pvp-modal-title">
+      <div class="modal-head">
+        <h2 id="pvp-modal-title">⚔️ 友人対戦（PvPモード）</h2>
+        <button type="button" class="button tiny" id="close-pvp-modal">閉じる</button>
+      </div>
+      <div class="tab-group pvp-mode-tabs" id="pvp-mode-tabs">
+        <button type="button" class="tab-btn active" data-pvpmode="online">🌐 オンライン部屋対戦</button>
+        <button type="button" class="tab-btn" data-pvpmode="local">📱 同じ端末で2人対戦</button>
+      </div>
+
+      <div class="pvp-stage-config" id="pvp-stage-config">
+        <div class="pvp-field">
+          <label for="pvp-campaign-select">モード</label>
+          <select id="pvp-campaign-select" class="select-input">
+            <option value="fantasy">中世ファンタジー（兵種＆3属性ドラゴン）</option>
+            <option value="school">校内陣取り戦（シンプル＆スピーディ）</option>
+          </select>
+        </div>
+        <div class="pvp-field">
+          <label for="pvp-stage-select">ステージ選択</label>
+          <select id="pvp-stage-select" class="select-input"></select>
+        </div>
+        <label class="pvp-check">
+          <input type="checkbox" id="pvp-cpu-chaos">
+          <span>3〜4勢力マップでCPU軍も参戦させる（乱戦モード）</span>
+        </label>
+      </div>
+
+      <!-- Online Room Panel -->
+      <div id="pvp-online-panel" class="pvp-panel">
+        <div class="pvp-split">
+          <section class="pvp-box">
+            <h3>部屋を作る（ホスト・蒼軍）</h3>
+            <p class="muted">ステージを選んでルームを作成し、6文字のコードか招待URLを友人に送ってください。</p>
+            <button type="button" class="button primary" id="pvp-host-btn">ルームを作成</button>
+            <div id="pvp-host-lobby" class="pvp-lobby" hidden>
+              <div class="room-code-box">
+                <span class="mini-label">ルームコード</span>
+                <strong id="pvp-room-code">------</strong>
+              </div>
+              <div class="pvp-lobby-actions">
+                <button type="button" class="button tiny" id="pvp-copy-url">🔗 招待URLをコピー</button>
+                <button type="button" class="button tiny" id="pvp-copy-code">📋 コードコピー</button>
+                <button type="button" class="button tiny danger" id="pvp-leave-btn">部屋を閉じる</button>
+              </div>
+              <p class="pvp-status-text" id="pvp-host-status">友人の参加を待っています...</p>
+              <button type="button" class="button primary" id="pvp-start-online-btn" disabled>対戦スタート ▶</button>
+            </div>
+          </section>
+
+          <section class="pvp-box">
+            <h3>部屋に参加する（ゲスト・紅軍）</h3>
+            <p class="muted">友人から受け取ったルームコードを入力して接続します。</p>
+            <div class="join-row">
+              <input type="text" id="pvp-join-code" class="text-input code-input" maxlength="6" placeholder="例: K7M3P9">
+              <button type="button" class="button primary" id="pvp-join-btn">参加する</button>
+            </div>
+            <p class="pvp-status-text" id="pvp-guest-status"></p>
+          </section>
+        </div>
+      </div>
+
+      <!-- Local 2P Panel -->
+      <div id="pvp-local-panel" class="pvp-panel" hidden>
+        <p class="muted">1台のスマホ・タブレット・PCで、<strong>P1（蒼軍）</strong>と<strong>P2（紅軍）</strong>が同時にタッチ＆ドラッグ操作して対戦できます！</p>
+        <div class="pvp-local-picks">
+          <div class="pvp-field">
+            <label for="pvp-p1-cmd">P1（蒼軍）の指揮官</label>
+            <select id="pvp-p1-cmd" class="select-input"></select>
+          </div>
+          <div class="pvp-field">
+            <label for="pvp-p2-cmd">P2（紅軍）の指揮官</label>
+            <select id="pvp-p2-cmd" class="select-input"></select>
+          </div>
+        </div>
+        <button type="button" class="button primary title-start" id="pvp-start-local-btn">この端末で2人対戦スタート ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Commander Modal -->
+  <div class="modal-backdrop" id="commander-modal" hidden>
+    <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="commander-modal-title">
+      <div class="modal-head">
+        <h2 id="commander-modal-title">指揮官を選ぶ</h2>
+        <button type="button" class="button tiny" id="close-commander-modal">閉じる</button>
+      </div>
+      <p class="muted" id="commander-modal-guide">指揮官ごとにパッシブ特性と必殺スキル（Space / タップ発動）が異なります。</p>
+      <div class="commander-grid" id="commander-list"></div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop" id="help-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+      <div class="modal-head">
+        <h2 id="help-modal-title">あそびかた</h2>
+        <button type="button" class="button tiny" id="close-help-modal">閉じる</button>
+      </div>
+      <div class="help-body">
+        <p><strong>1. ドラッグまたはタップで出撃・増援</strong><br>自拠点から、敵・中立・味方の拠点へドラッグ（または自拠点タップ→送り先タップ）すると兵力が出撃します。敵拠点は数字を0以下にすると制圧、<strong>味方拠点には増援として兵力を送れます</strong>！</p>
+        <p><strong>2. 複数拠点をなぞって一斉攻撃！</strong><br>ドラッグ中に他の自拠点の上を通過すると、まとめて複数拠点を選択できます。そのまま敵拠点で離せば一斉総攻撃！</p>
+        <div id="school-help">
+          <p><strong>拠点を強化（Lv.1 → Lv.3 ★覚醒）</strong><br>自拠点をダブルタップするか、「拠点強化」を押すと、兵力を消費して生産速度と上限が上がります。</p>
+          <p>部室は兵の補充が速く、要塞は防御力が高く、放送塔は周囲の敵を自動迎撃します。</p>
+        </div>
+        <div id="fantasy-help" hidden>
+          <p><strong>城壁強化と兵の訓練</strong><br>自拠点を選び、駐留兵力を使って個別にLv.3まで強化できます。城壁は拠点の防御を、訓練はそこから出る部隊の攻撃力と行軍速度を上げます。</p>
+          <p><strong>兵種の相性</strong><br>歩兵 → 騎馬兵 → 弓兵 → 魔法使い → 歩兵の順に有利です。</p>
+          <p><strong>3属性ドラゴン（炎竜・氷竜・雷竜）</strong><br>城壁Lv.3・訓練Lv.2以上の自軍の城（兵力38以上、消費36）から同時に1体出撃可能！<br>
+          🔥<strong>炎竜</strong>：歩兵・城壁に超強力（弓兵・氷竜に弱い）<br>
+          ❄️<strong>氷竜</strong>：騎馬・炎竜に強く、敵拠点を4.5秒凍結！（魔法使い・雷竜に弱い）<br>
+          ⚡<strong>雷竜</strong>：最速＆連鎖雷撃！弓兵・魔法使い・弓塔・氷竜に強い（歩兵・炎竜に弱い）</p>
+        </div>
+        <p><strong>友人対戦（PvP）</strong><br>タイトルの「⚔️ 友人対戦（PvP）」から、好きなステージを選んでオンライン部屋対戦または同じ端末での2人同時タッチ対戦が遊べます。</p>
+        <p><strong>キーボード操作（PC）</strong><br><code>1/2/3</code> 出撃率切替 / <code>Space</code> 必殺技 / <code>A</code> 総攻撃モード / <code>F</code> 速度切替（最大2.5x） / <code>P</code> 一時停止</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div class="modal-backdrop" id="result-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-badge" id="result-badge">VICTORY!</div>
+      <h2 id="result-title">校舎制圧完了！</h2>
+      <p id="result-summary" class="muted"></p>
+      <div class="result-stats" id="result-stats"></div>
+      <p class="ranking-result-status" id="result-rank-status" hidden></p>
+      <div class="result-actions">
+        <button type="button" class="button primary" id="result-next">次のステージへ ▶</button>
+        <button type="button" class="button" id="result-retry">もう一度遊ぶ</button>
+        <button type="button" class="button" id="result-ranking-btn">🏆 ランキング</button>
+        <button type="button" class="button" id="result-title-btn">タイトルへ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Debug Modal -->
+  <div class="modal-backdrop" id="debug-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="debug-modal-title">
+      <div class="modal-head">
+        <h2 id="debug-modal-title">DEBUG モード</h2>
+        <button type="button" class="button tiny" id="close-debug-modal">閉じる</button>
+      </div>
+      <p class="muted">選択中のモードの全ステージを、通常セーブに影響せずテストできます。</p>
+      <div class="debug-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+        <button type="button" class="button primary" id="debug-add-troops">全自拠点 +30 増援</button>
+        <button type="button" class="button" id="debug-fill-skill">必殺技 即チャージ</button>
+        <button type="button" class="button" id="debug-unlock-all">全ステージ解放</button>
+        <button type="button" class="button danger" id="debug-exit">デバッグ終了</button>
+      </div>
+      <div class="stage-card-grid" id="debug-stage-list"></div>
+    </div>
+  </div>
+</body>
+</html>
