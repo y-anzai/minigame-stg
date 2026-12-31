@@ -5,95 +5,45 @@
     { name: "下町", initialPrice: 10, color: "#a7bcff" },
     { name: "西東京", initialPrice: 16, color: "#f3a2bb" },
   ];
-  const shop = (name, business, line, price, rent) => ({ name, business, line, price, rent, type: "shop" });
-  const stop = (name, type, business) => ({ name, type, business });
-  const board = [
-    stop("東京駅", "start", "一周ボーナス"),
-    shop("丸の内", "書店", 0, 180, 29),
-    shop("銀座", "画廊", 0, 240, 38),
-    stop("新橋", "event", "街のニュース"),
-    shop("汐留", "ベーカリー", 0, 155, 25),
-    shop("豊洲", "朝市", 1, 165, 28),
-    stop("お台場", "transfer", "乗り換え"),
-    shop("有明", "展示場", 1, 225, 36),
-    shop("月島", "もんじゃ屋", 1, 140, 24),
-    stop("勝どき", "event", "街のニュース"),
-    shop("清澄白河", "焙煎所", 2, 155, 27),
-    shop("両国", "ちゃんこ店", 2, 145, 24),
-    stop("浅草", "festival", "お祭り"),
-    shop("蔵前", "雑貨店", 2, 175, 29),
-    shop("上野", "喫茶店", 2, 200, 34),
-    stop("秋葉原", "event", "街のニュース"),
-    shop("池袋", "映画館", 3, 220, 35),
-    shop("新宿", "ライブハウス", 3, 255, 40),
-    stop("渋谷", "transfer", "乗り換え"),
-    shop("原宿", "古着屋", 3, 175, 30),
-    shop("下北沢", "レコード店", 3, 160, 27),
-    stop("目黒", "event", "街のニュース"),
-    shop("恵比寿", "ビストロ", 0, 215, 35),
-    shop("品川", "水辺の食堂", 1, 185, 31),
-  ];
   const people = [
     { name: "あなた", color: "#63e8cb", mark: "自" },
     { name: "ミナ", color: "#ffc57f", mark: "ミ" },
     { name: "レン", color: "#f4a8cf", mark: "レ" },
   ];
   const rounds = 16;
-  const startBonus = 210;
-  const workCost = 110;
   const tradeLimit = 99;
   const sharesPerStep = 20;
   const minimumPrice = 5;
   const dividendInterval = 4;
 
-  function create() {
-    return {
-      round: 1, active: 0, phase: "roll", dice: null,
-      players: people.map(() => ({ cash: 1200, pos: 0, units: lines.map(() => 0) })),
-      properties: board.map(tile => tile.type === "shop" ? { owner: null, level: 1 } : null),
-      market: lines.map(line => line.initialPrice),
-      openingShares: lines.map(() => 0),
-      lineRent: lines.map(() => 0),
-      log: ["東京駅からスタート。あなたの番です。"],
-    };
-  }
-
-  function migrate(state) {
-    if (!Array.isArray(state.lineRent)) {
-      const previousPrices = state.market;
-      state.market = lines.map((line, i) =>
-        Math.max(minimumPrice, line.initialPrice + Math.round((previousPrices[i] - 50) / 5)));
-      state.players.forEach(player => {
-        player.cash += player.units.reduce((sum, units, i) =>
-          sum + units * (previousPrices[i] - state.market[i]), 0);
-      });
-      state.lineRent = lines.map(() => 0);
-    }
-    if (!Array.isArray(state.openingShares)) {
-      if (state.phase === "finished") {
-        state.finalAssets = people.map((_, owner) => assets(state, owner));
-      }
-      state.openingShares = lines.map((_, line) => sharesHeld(state, line));
-    }
-    return state;
-  }
-
   function sharesHeld(state, line) {
-    return state.players.reduce((total, player) => total + player.units[line], 0);
+    return state.players.reduce(
+      (total, player) => total + player.units[line],
+      0,
+    );
   }
 
   function rawPrice(state, line, shares) {
-    return state.market[line] + Math.floor(shares / sharesPerStep)
-      - Math.floor(state.openingShares[line] / sharesPerStep);
+    return (
+      state.market[line] +
+      Math.floor(shares / sharesPerStep) -
+      Math.floor(state.openingShares[line] / sharesPerStep)
+    );
   }
 
   function stockPrice(state, line) {
-    return Math.max(minimumPrice, rawPrice(state, line, sharesHeld(state, line)));
+    return Math.max(
+      minimumPrice,
+      rawPrice(state, line, sharesHeld(state, line)),
+    );
   }
 
   function changeMarket(state, line, change) {
     const current = rawPrice(state, line, sharesHeld(state, line));
-    const next = Math.max(minimumPrice, Math.max(minimumPrice, current) + change);
+    const next = Math.max(
+      minimumPrice,
+      Math.max(minimumPrice, current) + change,
+    );
     state.market[line] += next - current;
     return next;
   }
@@ -103,17 +53,27 @@
     const after = held + shares;
     let total = 0;
     // Trades on either side of the same price step use the same execution price.
-    for (let position = Math.min(held, after); position < Math.max(held, after); position++) {
+    for (
+      let position = Math.min(held, after);
+      position < Math.max(held, after);
+      position++
+    ) {
       total += Math.max(minimumPrice, rawPrice(state, line, position));
     }
-    return { total, nextPrice: Math.max(minimumPrice, rawPrice(state, line, after)) };
+    return {
+      total,
+      nextPrice: Math.max(minimumPrice, rawPrice(state, line, after)),
+    };
   }
 
   function affordableShares(state, line, cash, limit = tradeLimit) {
     const held = sharesHeld(state, line);
     let quantity = 0;
     while (quantity < limit) {
-      const price = Math.max(minimumPrice, rawPrice(state, line, held + quantity));
+      const price = Math.max(
+        minimumPrice,
+        rawPrice(state, line, held + quantity),
+      );
       if (cash < price) break;
       cash -= price;
       quantity++;
@@ -125,12 +85,15 @@
     const totalShares = sharesHeld(state, line);
     if (totalShares === 0) return 0;
     const pool = Math.floor(state.lineRent[line] / 4);
-    return Math.floor(pool * state.players[owner].units[line] / totalShares);
+    return Math.floor((pool * state.players[owner].units[line]) / totalShares);
   }
 
   function payDividends(state) {
     people.forEach((person, i) => {
-      const payout = lines.reduce((total, _, line) => total + dividend(state, i, line), 0);
+      const payout = lines.reduce(
+        (total, _, line) => total + dividend(state, i, line),
+        0,
+      );
       if (payout > 0) {
         state.players[i].cash += payout;
         record(state, person.name + "の配当金 +" + payout + "円");
@@ -139,169 +102,337 @@
     state.lineRent.fill(0);
   }
 
-  function owned(state, owner, line) {
-    return state.properties.reduce((count, prop, i) =>
-      count + Number(prop?.owner === owner && board[i].line === line), 0);
+  const figures = [
+    ["芝公園タワー", 0, 410, 53],
+    ["丸の内オフィス", 0, 260, 35],
+    ["銀座百貨店", 0, 320, 43],
+    ["お台場観覧車", 1, 370, 49],
+    ["豊洲市場", 1, 210, 29],
+    ["晴海灯台", 1, 170, 24],
+    ["浅草五重塔", 2, 350, 47],
+    ["谷中商店街", 2, 180, 25],
+    ["上野の桜庭園", 2, 140, 20],
+    ["新宿ツインビル", 3, 390, 51],
+    ["吉祥寺カフェ", 3, 160, 23],
+    ["原宿劇場", 3, 230, 32],
+  ].map(([name, line, cost, rent], id) => ({ id, name, line, cost, rent }));
+  const names = people.map((p) => p.name);
+  function record(s, msg) {
+    s.log.unshift(msg);
+    s.log.length = Math.min(60, s.log.length);
   }
-
-  function rent(state, i) {
-    const { owner, level } = state.properties[i];
-    const tile = board[i];
-    const bonus = owner === null ? 1 : 1 + (owned(state, owner, tile.line) - 1) * .25;
-    return Math.round(tile.rent * (1 + (level - 1) * .65) * bonus);
+  function create() {
+    const s = {
+      round: 1,
+      players: names.map(() => {
+        const lots = Array(16).fill(null);
+        [1, 6, 8, 10].forEach(
+          (n, j) => (lots[[1, 4, 6, 10][j]] = { id: n, level: 1 }),
+        );
+        return { cash: 1200, lots, units: [0, 0, 0, 0], blocked: false };
+      }),
+      market: lines.map((l) => l.initialPrice),
+      openingShares: [0, 0, 0, 0],
+      lineRent: [0, 0, 0, 0],
+      log: [],
+      offers: [0, 3, 7],
+      used: false,
+      traded: false,
+      nextAd: 1,
+      done: false,
+    };
+    return s;
   }
-
-  function assets(state, owner) {
-    if (state.finalAssets) return state.finalAssets[owner];
-    const player = state.players[owner];
-    const stockValue = player.units.reduce((sum, units, line) => sum + (state.openingShares
-      ? quoteTrade(state, line, -units).total : units * state.market[line]), 0);
-    return player.cash + stockValue
-      + state.properties.reduce((sum, prop, i) => prop?.owner === owner
-        ? sum + board[i].price + (prop.level - 1) * 80 : sum, 0);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  function neighbors(n) {
+    return [n - 4, n + 4, n % 4 ? n - 1 : -1, n % 4 < 3 ? n + 1 : -1].filter(
+      (k) => k >= 0 && k < 16,
+    );
   }
-
-  function record(state, message) {
-    state.log.unshift(message);
-    state.log.length = Math.min(state.log.length, 24);
+  function income(p, n) {
+    const lot = p.lots[n];
+    if (!lot) return 0;
+    const f = figures[lot.id];
+    return (
+      lot.level *
+      (f.rent +
+        neighbors(n).reduce((v, k) => {
+          const other = p.lots[k];
+          return v + (!other ? 0 : figures[other.id].line === f.line ? 12 : 4);
+        }, 0))
+    );
   }
-
-  function arrive(state, steps, random = Math.random) {
-    if (!["roll", "transfer"].includes(state.phase)) return false;
-    const player = state.players[state.active];
-    const name = people[state.active].name;
-    if (state.phase === "roll") state.dice = steps;
-    if (player.pos + steps >= board.length) {
-      player.cash += startBonus;
-      record(state, name + "が東京駅を通過。一周ボーナス +" + startBonus);
+  const revenue = (p) => p.lots.reduce((v, _, n) => v + income(p, n), 0);
+  const types = (p) => new Set(p.lots.filter(Boolean).map((l) => l.id));
+  function districts(p) {
+    const owned = types(p);
+    return lines.filter((_, k) =>
+      figures.filter((f) => f.line === k).every((f) => owned.has(f.id)),
+    );
+  }
+  function score(s, i) {
+    const p = s.players[i];
+    return (
+      p.cash +
+      p.units.reduce((v, q, k) => v + quoteTrade(s, k, -q).total, 0) +
+      p.lots.reduce((v, l) => v + (l ? figures[l.id].cost * l.level : 0), 0) +
+      types(p).size * 100 +
+      districts(p).length * 500
+    );
+  }
+  function trade(s, i, k, q) {
+    const p = s.players[i];
+    if (
+      s.done ||
+      (!i && s.traded) ||
+      !lines[k] ||
+      !Number.isInteger(q) ||
+      !q ||
+      Math.abs(q) > 99 ||
+      p.units[k] + q < 0
+    )
+      return false;
+    const cost = Math.sign(q) * quoteTrade(s, k, q).total;
+    if (cost > p.cash) return false;
+    p.cash -= cost;
+    p.units[k] += q;
+    if (!i) s.traded = true;
+    record(
+      s,
+      names[i] +
+        "が" +
+        lines[k].name +
+        "株を" +
+        Math.abs(q) +
+        "株" +
+        (q > 0 ? "購入" : "売却"),
+    );
+    return true;
+  }
+  function build(s, i, n, id) {
+    const p = s.players[i],
+      lot = p.lots[n],
+      f = figures[id];
+    if (
+      s.done ||
+      (!i && s.used) ||
+      !Number.isInteger(n) ||
+      n < 0 ||
+      n >= 16 ||
+      !f ||
+      p.cash < f.cost
+    )
+      return false;
+    if (lot ? lot.id !== id || lot.level >= 3 : !s.offers.includes(id))
+      return false;
+    p.cash -= f.cost;
+    p.lots[n] = { id, level: (lot?.level || 0) + 1 };
+    changeMarket(s, f.line, 1);
+    if (!i) s.used = true;
+    record(
+      s,
+      names[i] +
+        "が" +
+        f.name +
+        "を" +
+        (lot ? "増築" : "建設") +
+        "。" +
+        lines[f.line].name +
+        "株 +1円",
+    );
+    return true;
+  }
+  function block(s, i) {
+    if (
+      s.done ||
+      s.round < s.nextAd ||
+      ![1, 2].includes(i) ||
+      s.players[0].cash < 80
+    )
+      return false;
+    s.players[0].cash -= 80;
+    s.players[i].blocked = true;
+    s.nextAd = s.round + 3;
+    record(s, names[i] + "の街から観光客を誘致");
+    return true;
+  }
+  function chance(
+    s,
+    id = Math.floor(Math.random() * 12),
+    target = pick([1, 2]),
+  ) {
+    const me = s.players[0],
+      rival = s.players[target],
+      name = names[target];
+    const cash = (p, v) => (p.cash = Math.max(0, p.cash + v));
+    const all = (fn) => s.players.forEach(fn);
+    const k = pick([0, 1, 2, 3]);
+    const gift = pick(me.lots.filter((l) => l && l.level < 3));
+    const cards = [
+      ["都市開発助成金", "あなたに300円", () => cash(me, 300)],
+      ["東京湾花火大会", "全員に200円", () => all((p) => cash(p, 200))],
+      [
+        "観光特集",
+        "あなたに建物1棟につき35円",
+        () => cash(me, typesCount(me) * 35),
+      ],
+      [
+        "再開発決定",
+        lines[k].name + "株が3円上昇",
+        () => changeMarket(s, k, 3),
+      ],
+      ["臨時収入", "あなたに180円", () => cash(me, 180)],
+      [
+        "商店街のお祭り",
+        "全員に街の収入の半額",
+        () => all((p) => cash(p, Math.floor(revenue(p) / 2))),
+      ],
+      [
+        "街並み大賞",
+        "あなたに街にある建物の種類数×30円",
+        () => cash(me, types(me).size * 30),
+      ],
+      ["映画のロケ地", name + "に250円", () => cash(rival, 250)],
+      ["水道管の修理", name + "が最大180円を負担", () => cash(rival, -180)],
+      ["台風に備えよう", pick([true, false]) ? "全員" : "あなた", null],
+      [
+        "株主優待",
+        lines[k].name + "株をあなたに10株プレゼント",
+        () => (me.units[k] += 10),
+      ],
+      gift
+        ? [
+            "匠のリフォーム",
+            figures[gift.id].name + "を無料で増築",
+            () => {
+              gift.level++;
+              changeMarket(s, figures[gift.id].line, 1);
+            },
+          ]
+        : ["建築賞", "あなたに300円", () => cash(me, 300)],
+    ];
+    let [title, text, apply] = cards[id];
+    if (apply) apply();
+    else {
+      if (text === "全員") all((p) => cash(p, -90));
+      else cash(me, -90);
+      text += "が最大90円を負担";
     }
-    player.pos = (player.pos + steps) % board.length;
-    const tile = board[player.pos];
-    const prop = state.properties[player.pos];
-    state.phase = "manage";
-    record(state, name + "が" + tile.name + "に到着。");
-
-    if (prop) {
-      if (prop.owner === null && player.cash >= tile.price) state.phase = "buy";
-      if (prop.owner !== null && prop.owner !== state.active) {
-        const fee = rent(state, player.pos);
-        player.cash -= fee;
-        state.players[prop.owner].cash += fee;
-        state.lineRent[tile.line] += fee;
-        record(state, name + "が" + people[prop.owner].name + "に利用料 " + fee + "円を支払い。");
+    record(s, title + "・" + text);
+    return { title, text };
+  }
+  const typesCount = (p) => p.lots.filter(Boolean).length;
+  function cpu(s, i) {
+    const p = s.players[i];
+    const choices = [];
+    p.lots.forEach((lot, n) => {
+      for (const id of lot ? [lot.id] : s.offers) {
+        const f = figures[id];
+        if (p.cash < f.cost || lot?.level === 3) continue;
+        const test = { lots: p.lots.slice() };
+        test.lots[n] = { id, level: 1 + (lot?.level || 0) };
+        choices.push({
+          id,
+          n,
+          v:
+            revenue(test) -
+            revenue(p) +
+            (types(p).has(id) ? 0 : i === 1 ? 22 : 9) +
+            Math.random() * 9,
+        });
       }
-    } else if (tile.type === "transfer") {
-      state.phase = "transfer";
-    } else if (tile.type === "festival") {
-      player.cash += 80;
-      record(state, "浅草のお祭りで臨時収入 +80円");
-    } else if (tile.type === "event") {
-      const line = Math.floor(random() * lines.length);
-      const change = random() < .7 ? 2 : -2;
-      const previous = stockPrice(state, line);
-      const next = changeMarket(state, line, change);
-      record(state, lines[line].name + "の株価が " + previous + " → " + next + "円。");
+    });
+    const best = choices.sort((a, b) => b.v - a.v)[0];
+    if (best) build(s, i, best.n, best.id);
+    const k =
+      i === 1
+        ? (s.round + 1) % 4
+        : best
+          ? figures[best.id].line
+          : pick([0, 1, 2, 3]);
+    if (s.round <= 16 && p.cash > 480)
+      trade(s, i, k, affordableShares(s, k, p.cash - 410, i === 1 ? 45 : 60));
+    else if (p.cash < 180) {
+      const j = p.units.findIndex((x) => x > 0);
+      if (j >= 0) trade(s, i, j, -Math.min(20, p.units[j]));
     }
-    return true;
   }
-
-  function purchase(state, buy) {
-    if (state.phase !== "buy") return false;
-    const player = state.players[state.active];
-    const tile = board[player.pos];
-    if (buy) {
-      if (player.cash < tile.price || state.properties[player.pos].owner !== null) return false;
-      player.cash -= tile.price;
-      state.properties[player.pos].owner = state.active;
-      changeMarket(state, tile.line, 1);
-      record(state, people[state.active].name + "が" + tile.name + "の" + tile.business + "を購入。");
-    }
-    state.phase = "manage";
-    return true;
-  }
-
-  function manage(state, action, i, quantity = 1) {
-    if (state.phase !== "manage") return false;
-    const player = state.players[state.active];
-    const name = people[state.active].name;
-    if (action === "upgrade") {
-      const prop = state.properties[i];
-      if (prop?.owner !== state.active || prop.level >= 3 || player.cash < workCost) return false;
-      player.cash -= workCost;
-      prop.level++;
-      changeMarket(state, board[i].line, 2);
-      record(state, name + "が" + board[i].name + "を Lv." + prop.level + " に改装。株価 +2円");
-    } else if (action === "invest" || action === "sell") {
-      if (!lines[i] || !Number.isInteger(quantity) || quantity < 1 || quantity > tradeLimit) return false;
-      const buying = action === "invest";
-      if (!buying && player.units[i] < quantity) return false;
-      const previous = stockPrice(state, i);
-      const shares = buying ? quantity : -quantity;
-      const { total, nextPrice } = quoteTrade(state, i, shares);
-      if (buying && player.cash < total) return false;
-      player.cash += buying ? -total : total;
-      player.units[i] += shares;
-      record(state, name + "が" + lines[i].name + "の株券を" + quantity + "株"
-        + (buying ? "購入。" : "売却。") + "株価 " + previous + " → " + nextPrice + "円");
-    } else if (action !== "pass") return false;
-
-    if (state.active === people.length - 1 && state.round % dividendInterval === 0) payDividends(state);
-    if (state.active === people.length - 1 && state.round === rounds) {
-      state.phase = "finished";
-    } else {
-      state.active = (state.active + 1) % people.length;
-      if (state.active === 0) state.round++;
-      state.phase = "roll";
-      state.dice = null;
-    }
-    return true;
-  }
-
-  function cpu(state, random = Math.random) {
-    const player = state.players[state.active];
-    const roll = () => 1 + Math.floor(random() * 6);
-    if (state.phase === "roll") return arrive(state, roll(), random);
-    if (state.phase === "transfer") {
-      const options = [1, 2].map(steps => {
-        const i = player.pos + steps;
-        const prop = state.properties[i];
-        const tile = board[i];
-        const value = !prop ? 0 : prop.owner === state.active ? 5
-          : prop.owner !== null ? -rent(state, i)
-          : player.cash >= tile.price + 45 ? 30 + owned(state, state.active, tile.line) * 15 : 0;
-        return { steps, value };
+  function end(s) {
+    if (s.done) return;
+    const before = s.players[0].cash;
+    cpu(s, 1);
+    cpu(s, 2);
+    s.players.forEach((p, i) => {
+      let total = 0;
+      p.lots.forEach((lot, n) => {
+        if (!lot) return;
+        const rent = income(p, n);
+        s.lineRent[figures[lot.id].line] += rent;
+        total += rent;
       });
-      return arrive(state, options.sort((a, b) => b.value - a.value)[0].steps, random);
+      if (p.blocked) {
+        const tourists = Math.floor(total * 0.25);
+        s.players[0].cash += tourists;
+        total -= tourists;
+        p.blocked = false;
+        record(s, "観光客の誘致であなたに" + tourists + "円");
+      }
+      p.cash += total;
+    });
+    if (s.round % 5 === 0) {
+      const host = s.round === 10 ? 2 : 1;
+      const rival = [0, 3 - host].sort(
+        (a, b) => revenue(s.players[b]) - revenue(s.players[a]),
+      )[0];
+      const amount = Math.floor(revenue(s.players[rival]) * 0.15);
+      s.players[rival].cash -= amount;
+      s.players[host].cash += amount;
+      record(
+        s,
+        names[host] +
+          "のフェスで" +
+          names[rival] +
+          "から" +
+          amount +
+          "円分の観光客が移動",
+      );
+      s.festival = { host, rival, amount };
+    } else s.festival = null;
+    if (s.round % dividendInterval === 0) payDividends(s);
+    const gain = s.players[0].cash - before;
+    const card = chance(s);
+    s.report = { round: s.round, gain, ...card };
+    if (s.round === rounds) {
+      s.done = true;
+      return;
     }
-    if (state.phase === "buy") {
-      const tile = board[player.pos];
-      const reserve = owned(state, state.active, tile.line) ? 45 : 95;
-      return purchase(state, player.cash >= tile.price + reserve || state.round === rounds);
-    }
-    if (state.phase !== "manage") return false;
-    const upgrades = state.properties.flatMap((prop, i) => prop?.owner === state.active && prop.level < 3 ? [i] : []);
-    upgrades.sort((a, b) => rent(state, b) - rent(state, a));
-    if (state.round < rounds && player.cash >= workCost + 160 && upgrades.length
-        && (state.active === 2 || player.units[board[upgrades[0]].line] >= 5)) {
-      return manage(state, "upgrade", upgrades[0]);
-    }
-    const route = lines.map((_, i) => i).sort((a, b) =>
-      (owned(state, state.active, b) - owned(state, state.active, a)) * 8 + stockPrice(state, a) - stockPrice(state, b));
-    const buyLine = route.find(i => player.cash >= stockPrice(state, i) + 155);
-    const sale = route.filter(i => player.units[i] > 0).sort((a, b) => stockPrice(state, b) - stockPrice(state, a))[0];
-    if (player.cash < 100 && sale !== undefined) {
-      const quantity = Math.min(tradeLimit, player.units[sale], Math.ceil((100 - player.cash) / stockPrice(state, sale)));
-      return manage(state, "sell", sale, quantity);
-    }
-    if (state.round < rounds && buyLine !== undefined) {
-      const quantity = affordableShares(state, buyLine, player.cash - 155, state.active === 1 ? 8 : 5);
-      return manage(state, "invest", buyLine, quantity);
-    }
-    return manage(state, "pass");
+    s.round++;
+    s.used = s.traded = false;
+    const pool = figures.map((f) => f.id);
+    s.offers = Array.from(
+      { length: 3 },
+      () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0],
+    );
   }
-
-  globalThis.TokyoRules = {
-    lines, board, people, rounds, workCost, tradeLimit, dividendInterval, sharesPerStep,
-    create, migrate, dividend, rent, assets, stockPrice, quoteTrade, affordableShares, arrive, purchase, manage, cpu,
+  window.TokyoRules = {
+    create,
+    figures,
+    lines,
+    names,
+    trade,
+    build,
+    block,
+    score,
+    end,
+    districts,
+    types,
+    revenue,
+    income,
+    stockPrice,
+    quoteTrade,
+    affordableShares,
+    dividend,
+    rounds,
+    chance,
   };
 })();

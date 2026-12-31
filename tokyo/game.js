@@ -1,258 +1,598 @@
 (() => {
-  const {
-    lines, board, people, rounds, workCost, tradeLimit, dividendInterval, sharesPerStep,
-    create, migrate, dividend, rent, assets, stockPrice, quoteTrade, affordableShares, arrive, purchase, manage, cpu,
-  } = TokyoRules;
-  const $ = id => document.getElementById(id);
-  const money = value => value.toLocaleString("ja-JP") + "円";
-  const saveKey = "tokyo-property-tour.v1";
-  const dialog = $("dialog");
-  const actionTitle = $("action-title");
-  let state = create();
-  let timer;
-  let dialogMode;
-  let restored = false;
-
-  try {
-    const saved = JSON.parse(localStorage.getItem(saveKey));
-    if (saved?.players?.length === people.length && saved.properties?.length === board.length
-        && saved.market?.length === lines.length && saved.log?.length
-        && ["roll", "buy", "manage", "transfer", "finished"].includes(saved.phase)) {
-      state = migrate(saved);
-      restored = true;
-    }
-  } catch {}
-
-  const ring = [
-    ...Array.from({ length: 7 }, (_, i) => [1, i + 1]),
-    ...Array.from({ length: 6 }, (_, i) => [i + 2, 7]),
-    ...Array.from({ length: 6 }, (_, i) => [7, 6 - i]),
-    ...Array.from({ length: 5 }, (_, i) => [6 - i, 1]),
-  ];
-  const symbols = { start: "始", transfer: "乗", festival: "祭", event: "報" };
-  const tiles = board.map((tile, i) => {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = "tile " + tile.type;
-    el.style.gridArea = ring[i].join(" / ");
-    if (tile.type === "shop") el.style.setProperty("--line", lines[tile.line].color);
-    el.innerHTML = `<span class="tile-name">${tile.name}</span><span class="tile-detail"></span><span class="tokens" aria-hidden="true"></span>`;
-    el.addEventListener("click", () => showTile(i));
-    $("board").append(el);
-    return el;
-  });
-  $("legend").innerHTML = lines.map(line => `<span style="--line:${line.color}">${line.name}</span>`).join("");
-
-  function showDialog(mode, title, contents) {
-    dialogMode = mode;
-    $("dialog-title").textContent = title;
-    $("dialog-body").innerHTML = contents;
-    $("dialog-cancel").textContent = mode === "reset" ? "対戦に戻る" : "閉じる";
-    $("dialog-reset").hidden = mode !== "reset";
-    dialog.showModal();
-  }
-
-  function showTile(i) {
-    const tile = board[i];
-    const prop = state.properties[i];
-    if (!prop) {
-      const descriptions = {
-        start: "通過するたびに一周ボーナスが入ります。",
-        event: "抽選で選ばれた沿線の株価が上下します。",
-        transfer: "1マス先と2マス先のどちらへ進むか選べます。",
-        festival: "臨時収入として80円を受け取ります。",
-      };
-      showDialog("tile", tile.name, `<p>${descriptions[tile.type]}</p>`);
-      return;
-    }
-    showDialog("tile", tile.name, `<p>${tile.business} · ${lines[tile.line].name}</p>
-      <dl><dt>所有者</dt><dd>${prop.owner === null ? "空き物件" : people[prop.owner].name + " · Lv." + prop.level}</dd>
-      <dt>購入価格</dt><dd>${money(tile.price)}</dd><dt>利用料</dt><dd>${money(rent(state, i))}</dd></dl>`);
-  }
-
-  $("help-open").onclick = () => showDialog("help", "遊び方", `<ol>
-    <li>サイコロを振って進みます。空き物件は到着したときに購入できます。</li>
-    <li>ライバルの物件に止まると利用料を払います。同じ沿線に物件を集めると利用料が上がります。</li>
-    <li>移動後は物件を1件改装するか、株券を最大${tradeLimit}株売買できます。物件の購入や改装でその沿線の株価が上がります。</li>
-    <li>沿線の保有株数が全員合わせて${sharesPerStep}株の区切りをまたぐたびに、株価が1円動きます。株価の下限は5円です。買いが増えると上がり、売りが増えると下がります。</li>
-    <li>${dividendInterval}ラウンドごとに、沿線で発生した利用料の25%を保有株数に応じて株主に配当します。</li>
-    <li>${rounds}ラウンド終了時に現金・物件・株券の売却額を合わせた総資産が最も多い人の勝ちです。</li>
-  </ol><p>すべての金額はゲーム内の値です。</p>`);
-  $("reset-open").onclick = () => showDialog("reset", "新しい対戦", "<p>進行中の対戦を終了し、東京駅からやり直します。</p>");
-  $("dialog-reset").onclick = () => {
-    if (dialogMode !== "reset") return;
-    state = create();
-    update();
-  };
-
-  const button = (label, action, value = "", type = "") =>
-    `<button type="button" class="${type}" data-action="${action}" data-value="${value}">${label}</button>`;
-
-  function renderAction() {
-    const index = state.players[state.active].pos;
-    const tile = board[index];
-    const player = state.players[0];
-    const finished = state.phase === "finished";
-    const human = state.active === 0;
-    let title = "";
-    let detail = "";
-    let controls = "";
-    $("action-context").textContent = finished ? "対戦結果" : tile.name + " · " + tile.business;
-    $("dice").hidden = state.dice === null || finished;
-    $("dice").textContent = state.dice ?? "";
-    if (finished) {
-      const scores = people.map((person, i) => ({ name: person.name, total: assets(state, i) })).sort((a, b) => b.total - a.total);
-      const winners = scores.filter(score => score.total === scores[0].total);
-      title = winners.map(score => score.name).join("・") + "の勝ち";
-      detail = "トップの総資産 " + money(scores[0].total);
-      controls = button("もう一度遊ぶ", "restart", "", "primary");
-    } else if (!human) {
-      title = people[state.active].name + "の番";
-      detail = state.log[0];
-    } else if (state.phase === "roll") {
-      title = "サイコロを振ろう";
-      detail = state.log[0];
-      controls = button("サイコロを振る", "roll", "", "primary");
-    } else if (state.phase === "transfer") {
-      title = "乗り換え先を選ぶ";
-      detail = "止まったマスの効果が発生します。";
-      controls = [1, 2].map(steps => button(steps + "マス先 · " + board[index + steps].name, "transfer", steps, "primary")).join("");
-    } else if (state.phase === "buy") {
-      title = "この物件を買いますか？";
-      detail = "購入価格 " + money(tile.price) + " ／ 利用料 " + money(rent(state, index));
-      controls = button("物件を買う", "buy", "", "primary") + button("見送る", "skip");
-    } else {
-      title = "投資・改装";
-      detail = "株券の売買か物件の改装を1回選べます。";
-      const market = lines.map((line, i) => `<option value="${i}">
-          ${line.name} · ${money(stockPrice(state, i))}/株 · ${player.units[i]}株保有
-        </option>`).join("");
-      const upgrade = state.properties.flatMap((prop, i) => prop?.owner === 0 && prop.level < 3
-        ? [`<option value="${i}">${board[i].name} · Lv.${prop.level} → ${prop.level + 1}</option>`] : []);
-      controls = `<details class="investment"><summary>株券を売買する</summary>
-          <div class="trade-fields">
-            <label>沿線<select id="trade-line">${market}</select></label>
-            <label>株数<input id="trade-quantity" type="number" inputmode="numeric" min="1" max="${tradeLimit}" step="1" value="1"></label>
-          </div>
-          <p class="trade-summary" id="trade-summary" aria-live="polite"></p>
-          <div class="trade-buttons">${button("株券を買う", "invest")}${button("株券を売る", "sell")}</div></details>
-        ${upgrade.length ? `<div class="upgrade"><select id="upgrade-tile" aria-label="改装する物件">${upgrade.join("")}</select>
-          <button type="button" data-action="upgrade" ${player.cash < workCost ? "disabled" : ""}>改装 · ${money(workCost)}</button></div>` : ""}
-        ${button("ターンを終える", "pass", "", "primary")}`;
-    }
-    actionTitle.textContent = title;
-    $("action-detail").textContent = detail;
-    $("actions").innerHTML = controls;
-    if ($("trade-line")) {
-      $("trade-line").onchange = updateTrade;
-      $("trade-quantity").oninput = updateTrade;
-      updateTrade();
-    }
-  }
-
-  function updateTrade() {
-    const line = Number($("trade-line").value);
-    const quantity = $("trade-quantity").valueAsNumber;
-    const player = state.players[0];
-    const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= tradeLimit;
-    const buy = valid ? quoteTrade(state, line, quantity) : null;
-    const sell = valid && player.units[line] >= quantity ? quoteTrade(state, line, -quantity) : null;
-    $("actions").querySelector('[data-action="invest"]').disabled = !buy || player.cash < buy.total;
-    $("actions").querySelector('[data-action="sell"]').disabled = !sell;
-    const current = dividend(state, 0, line);
-    const buyable = affordableShares(state, line, player.cash);
-    const settlement = Math.ceil(state.round / dividendInterval) * dividendInterval;
-    if (!valid) {
-      $("trade-summary").textContent = "1〜" + tradeLimit + "株の範囲で入力してください。";
-      return;
-    }
-    const entries = [
-      "現在の株価 " + money(stockPrice(state, line)) + " · 購入可能 " + buyable + "株",
-      "購入額 " + money(buy.total) + " → 株価 " + money(buy.nextPrice),
-      sell ? "売却額 " + money(sell.total) + " → 株価 " + money(sell.nextPrice) : "",
-      "第" + settlement + "ラウンドの配当見込 " + money(current),
-    ];
-    $("trade-summary").replaceChildren(...entries.filter(Boolean).map(text => {
-      const row = document.createElement("span");
-      row.textContent = text;
-      return row;
-    }));
-  }
-
-  function render() {
-    state.properties.forEach((prop, i) => {
-      const tile = board[i];
-      const el = tiles[i];
-      const owner = prop?.owner;
-      const tokens = people.flatMap((person, p) => state.players[p].pos === i
-        ? [`<span class="token" style="--player:${person.color}">${person.mark}</span>`] : []);
-      el.classList.toggle("current", state.players[state.active].pos === i);
-      el.style.setProperty("--owner", owner == null ? "transparent" : people[owner].color);
-      el.querySelector(".tile-detail").textContent = prop
-        ? (owner === null ? tile.price + "円" : "Lv." + prop.level + " · " + rent(state, i) + "円")
-        : symbols[tile.type];
-      const tokenRow = el.querySelector(".tokens");
-      const nextTokens = tokens.join("");
-      if (tokenRow.dataset.rendered !== nextTokens) {
-        tokenRow.innerHTML = nextTokens;
-        tokenRow.dataset.rendered = nextTokens;
-      }
-      el.setAttribute("aria-label", tile.name + " " + tile.business
-        + (prop ? (owner === null ? " 空き物件 " + money(tile.price) : " " + people[owner].name + "の物件") : ""));
-    });
-    $("round").textContent = "ラウンド " + state.round + " / " + rounds;
-    $("turn").textContent = state.phase === "finished" ? "終了" : people[state.active].name + "の番";
-    $("turn").style.color = state.phase === "finished" ? "" : people[state.active].color;
-    $("scoreboard").innerHTML = people.map((p, i) => `<div class="player" style="--player:${p.color}" ${state.active === i && state.phase !== "finished" ? 'aria-current="true"' : ""}>
-      <span class="player-name"><i aria-hidden="true"></i>${p.name}</span>
-      <strong>${money(assets(state, i))}</strong><small>現金 ${money(state.players[i].cash)}</small></div>`).join("");
-    $("history").replaceChildren(...state.log.map(message => {
-      const li = document.createElement("li");
-      li.textContent = message;
-      return li;
-    }));
-    renderAction();
-    $("announcement").textContent = state.phase === "finished" ? actionTitle.textContent : state.log[0];
-  }
-
-  function update() {
-    clearTimeout(timer);
+  const R = TokyoRules,
+    A = CityArt,
+    $ = (s) => document.querySelector(s);
+  const key = "tokyo-miniature.v1",
+    bookKey = "tokyo-miniature.album";
+  function read(k) {
     try {
-      localStorage.setItem(saveKey, JSON.stringify(state));
-      $("save-note").textContent = restored ? "保存した対戦を再開しました" : "このブラウザに自動保存";
+      return JSON.parse(localStorage.getItem(k));
     } catch {
-      $("save-note").textContent = "自動保存を利用できません";
-    }
-    restored = false;
-    render();
-    if (state.active !== 0 && state.phase !== "finished") {
-      timer = setTimeout(() => {
-        if (cpu(state)) update();
-      }, state.phase === "roll" ? 600 : 430);
+      return null;
     }
   }
-
-  $("actions").onclick = event => {
-    const target = event.target.closest("button[data-action]");
-    if (!target || target.disabled) return;
-    const { action, value } = target.dataset;
-    if (action === "restart" && state.phase === "finished") {
-      state = create();
-    } else {
-      if (state.active !== 0) return;
-      if (action === "roll" && state.phase === "roll") arrive(state, 1 + Math.floor(Math.random() * 6));
-      else if (action === "transfer" && state.phase === "transfer") arrive(state, Number(value));
-      else if (action === "buy" || action === "skip") purchase(state, action === "buy");
-      else if (action === "invest" || action === "sell") {
-        if (!manage(state, action, Number($("trade-line").value), $("trade-quantity").valueAsNumber)) return;
-      } else manage(state, action, Number(action === "upgrade" ? $("upgrade-tile").value : value));
+  let night = false;
+  let s = read(key) || R.create(),
+    album = read(bookKey) || [],
+    view = 0,
+    selected = null,
+    storage = true;
+  const me = () => s.players[0],
+    yen = (n) => n.toLocaleString("ja-JP") + "円";
+  const colors = ["#ee6042", "#068ab2", "#9970c1", "#329960"];
+  const button = (action, text, cls = "", disabled = false) =>
+    '<button data-do="' +
+    action +
+    '" class="' +
+    cls +
+    '" ' +
+    (disabled ? "disabled" : "") +
+    ">" +
+    text +
+    "</button>";
+  const model = (id, l = 1) =>
+    '<img alt="" src="' + A.sprite(id, l, false, true) + '">';
+  const label = (f) =>
+    '<small style="color:' +
+    colors[f.line] +
+    '">' +
+    R.lines[f.line].name +
+    "</small>";
+  function save() {
+    album = [...new Set([...album, ...R.types(me())])];
+    try {
+      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem(bookKey, JSON.stringify(album));
+    } catch {
+      storage = false;
     }
-    const restoreFocus = document.activeElement === target && event.detail === 0;
+  }
+  const dialog = $("dialog");
+  function show(title, html) {
+    $("#sheet").innerHTML =
+      '<div class="title"><h2>' +
+      title +
+      "</h2>" +
+      button("close", "×", "close") +
+      "</div>" +
+      html;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  const ordered = Array.from({ length: 16 }, (_, i) => i).sort(
+    (a, b) => (a % 4) + Math.floor(a / 4) - (b % 4) - Math.floor(b / 4),
+  );
+  function pos(n) {
+    const x = n % 4,
+      y = Math.floor(n / 4);
+    return [420 + (x - y) * 92, 175 + (x + y) * 46];
+  }
+  const sea = A.sea(),
+    tiles = [A.tile(true), A.tile(false)];
+  function board() {
+    let base = "",
+      fig = "",
+      targets = "",
+      roofs = "";
+    for (const n of ordered) {
+      const lot = s.players[view].lots[n],
+        [x, y] = pos(n),
+        f = lot && R.figures[lot.id];
+      const action = ' data-do="lot:' + n + '"';
+      base +=
+        '<g transform="translate(' +
+        x +
+        " " +
+        y +
+        ')">' +
+        tiles[+!!lot] +
+        "</g>";
+      if (lot) {
+        if (selected === null) {
+          const height =
+            [137, 86, 62, 84, 27, 94, 98, 33, 34, 106, 33, 63][lot.id] +
+            (lot.level - 1) * 10;
+          roofs +=
+            '<rect x="' +
+            (x - 31) +
+            '" y="' +
+            (y - height) +
+            '" width="62" height="' +
+            height +
+            '" fill="transparent"' +
+            action +
+            "/>";
+        }
+        fig +=
+          '<image x="' +
+          (x - 90) +
+          '" y="' +
+          (y - 189) +
+          '" width="180" height="235" href="' +
+          A.sprite(lot.id, lot.level, night) +
+          '" style="pointer-events:none"' +
+          action +
+          "/>";
+        fig +=
+          '<g pointer-events="none"><rect x="' +
+          (x - 20) +
+          '" y="' +
+          (y + 14) +
+          '" width="40" height="17" rx="8" fill="' +
+          colors[f.line] +
+          '"/><text x="' +
+          x +
+          '" y="' +
+          (y + 27) +
+          '" fill="white" text-anchor="middle" font-size="14" font-weight="900">Lv.' +
+          lot.level +
+          "</text></g>";
+      }
+      const active = !lot && selected !== null;
+      targets +=
+        '<g role="button" tabindex="0" aria-label="' +
+        (lot ? f.name + " レベル" + lot.level : "空き区画 " + (n + 1)) +
+        '" transform="translate(' +
+        x +
+        " " +
+        (y - 3) +
+        ')"' +
+        action +
+        '><path d="M0 -46L92 0 0 46 -92 0Z" fill="transparent" stroke="' +
+        (active ? "#fffad0" : "transparent") +
+        '" stroke-width="3"/>' +
+        (active
+          ? '<ellipse rx="22" ry="16" fill="#ff633c"/><path d="M-10 0H10M0 -9V9" stroke="white" stroke-width="5"/>'
+          : "") +
+        "</g>";
+    }
+    $("#scene").classList.toggle("night", night);
+    $("#light").textContent = night ? "昼景" : "夜景";
+    if (night)
+      base = base
+        .replaceAll("#a8db93", "#4f9a91")
+        .replaceAll("#93d588", "#467f84")
+        .replaceAll("#f9efd3", "#97a4b0")
+        .replaceAll("#567185", "#283952");
+    $("#bay").innerHTML =
+      '<svg viewBox="0 0 840 555" aria-label="街のボード">' +
+      sea +
+      '<ellipse cx="425" cy="357" rx="335" ry="149" fill="#13799633"/>' +
+      base +
+      fig +
+      A.harbor(night) +
+      targets +
+      roofs +
+      "</svg>";
+  }
+  function render() {
+    save();
+    const p = s.players[view],
+      mine = !view && !s.done;
+    $("#ranks").innerHTML = s.players
+      .map((_, i) =>
+        button(
+          "view:" + i,
+          "<b>" +
+            R.names[i] +
+            "</b><span>" +
+            R.score(s, i).toLocaleString() +
+            " pt</span>",
+          i === view ? "active" : "",
+        ),
+      )
+      .join("");
+    board();
+    $("#wallet").innerHTML =
+      "<div><small>ラウンド</small><strong>" +
+      s.round +
+      " / 16</strong></div><div><small>" +
+      R.names[view] +
+      "の所持金</small><strong>" +
+      yen(p.cash) +
+      "</strong></div><div><small>街の収入</small><strong>+" +
+      yen(R.revenue(p)) +
+      "</strong></div>";
+    $("#hint").textContent = !storage
+      ? "保存できません。ブラウザの設定をご確認ください。"
+      : view
+        ? R.names[view] + "の街を見学中"
+        : s.done
+          ? "対戦終了"
+          : selected !== null
+            ? R.figures[selected].name + "を置く「＋」を選択"
+            : s.used
+              ? "建設完了！ カードを引くと精算します"
+              : "ショップで選ぶか、街の建物をタップして増築";
+    if (!mine) {
+      $("#panel").innerHTML =
+        "<h2>" +
+        R.names[view] +
+        "の街</h2><p>建物 " +
+        p.lots.filter(Boolean).length +
+        "棟 ・ " +
+        R.types(p).size +
+        "種類</p>" +
+        R.lines
+          .map((l, i) => "<p>" + l.name + "株　" + p.units[i] + "株</p>")
+          .join("");
+      $("#controls").innerHTML = button(
+        view ? "view:0" : "result",
+        view ? "自分の街に戻る" : "結果を見る",
+        "primary",
+      );
+      return;
+    }
+    $("#panel").innerHTML =
+      '<div class="title"><h2>フィギュアショップ</h2><small>毎回入れ替え</small></div><div class="offers">' +
+      s.offers
+        .map((id) => {
+          const f = R.figures[id];
+          return button(
+            "pick:" + id,
+            model(id) +
+              label(f) +
+              "<b>" +
+              f.name +
+              "</b><strong>" +
+              yen(f.cost) +
+              "</strong><small>収入 +" +
+              f.rent +
+              "円</small>",
+            selected === id ? "chosen" : !album.includes(id) ? "fresh" : "",
+            s.used || p.cash < f.cost || p.lots.every(Boolean),
+          );
+        })
+        .join("") +
+      "</div>";
+    $("#controls").innerHTML =
+      '<div class="tools">' +
+      button("stock:0", "株取引", "", s.traded) +
+      button(
+        "rivals",
+        s.round < s.nextAd
+          ? "誘致 あと" + (s.nextAd - s.round) + "回"
+          : "観光客を誘致",
+        "",
+        s.round < s.nextAd || p.cash < 80,
+      ) +
+      button("log", "履歴") +
+      "</div>" +
+      button(
+        "end",
+        s.used ? "チャンスカードを引く　→" : "建設せずに次へ　→",
+        "primary",
+      );
+  }
+  function lotInfo(n) {
+    const p = s.players[view],
+      lot = p.lots[n];
+    if (!lot && selected === null) {
+      show(
+        "空き区画",
+        "<p>ショップでフィギュアを選び、置きたい区画の「＋」をタップします。</p>" +
+          button("close", "閉じる", "primary"),
+      );
+      return;
+    }
+    const f = R.figures[lot ? lot.id : selected],
+      level = lot ? lot.level : 0,
+      preview = { lots: p.lots.slice() };
+    preview.lots[n] = { id: f.id, level: level + 1 };
+    const can = !view && !s.done && !s.used && level < 3;
+    show(
+      f.name,
+      '<div class="detail">' +
+        model(f.id, can ? level + 1 : level) +
+        "<div>" +
+        label(f) +
+        (!level && !R.types(p).has(f.id) ? "<p>新しい種類 ＋100点</p>" : "") +
+        (R.districts(preview).length > R.districts(p).length
+          ? "<p>地区コンプリート ＋500点</p>"
+          : "") +
+        "<h3>" +
+        (level
+          ? "Lv." + level + "　収入 " + yen(R.income(p, n))
+          : "新しく建設") +
+        "</h3>" +
+        (can
+          ? "<p>街の収入 +" +
+            yen(R.revenue(preview) - R.revenue(p)) +
+            " / 回</p><p>" +
+            R.lines[f.line].name +
+            "株 +1円</p>"
+          : level === 3
+            ? "最高レベル"
+            : "") +
+        "</div></div>" +
+        (can
+          ? button(
+              "build:" + n + ":" + f.id,
+              yen(f.cost) + "で" + (level ? "増築する" : "購入して配置する"),
+              "primary",
+              p.cash < f.cost,
+            )
+          : button("close", "閉じる", "primary")),
+    );
+  }
+  function stock(k, sell = false) {
+    const price = R.stockPrice(s, k),
+      max = sell
+        ? Math.min(99, me().units[k])
+        : R.affordableShares(s, k, me().cash);
+    show(
+      "株取引",
+      '<div class="tools">' +
+        R.lines
+          .map((l, i) =>
+            button(
+              "stock:" + i,
+              l.name + "<br>" + yen(R.stockPrice(s, i)),
+              k === i ? "active" : "",
+            ),
+          )
+          .join("") +
+        "</div><p>所持金 " +
+        yen(me().cash) +
+        "　保有 " +
+        me().units[k] +
+        '株</p><div class="tools">' +
+        button("stock:" + k, "買う", sell ? "" : "active") +
+        button("sell:" + k, "売る", sell ? "active" : "") +
+        "</div>" +
+        (max
+          ? '<div class="quantity"><input id="qty" type="number" inputmode="numeric" min="1" max="' +
+            max +
+            '" value="' +
+            Math.min(max, 20) +
+            '"> 株 ' +
+            button("max", "最大 " + max + "株") +
+            '</div><input type="range" id="range" min="1" max="' +
+            max +
+            '" value="' +
+            Math.min(max, 20) +
+            '"><p id="quote"></p>' +
+            button(
+              "trade:" + k + ":" + (sell ? -1 : 1),
+              sell ? "売却する" : "購入する",
+              "primary",
+            )
+          : "<p>" +
+            (sell
+              ? "この地区の株を保有していません。"
+              : "所持金が足りません。") +
+            "</p>") +
+        "<p>次の配当見込み " +
+        yen(R.dividend(s, 0, k)) +
+        "（現在の保有分）</p><small>1ラウンドに1回、最大99株。全員の保有数が20株の境目を越えると株価が1円変わります。</small>",
+    );
+    if (!max) return;
+    const qty = $("#qty"),
+      range = $("#range");
+    const update = () => {
+      const n = Number(qty.value),
+        valid = Number.isInteger(n) && n > 0 && n <= max;
+      $("#sheet .primary").disabled = !valid;
+      if (!valid) {
+        $("#quote").textContent = "1〜" + max + "株で入力してください";
+        return;
+      }
+      range.value = n;
+      const q = R.quoteTrade(s, k, sell ? -n : n);
+      $("#quote").textContent =
+        "合計 " + yen(q.total) + "　株価 " + price + " → " + yen(q.nextPrice);
+    };
+    qty.oninput = update;
+    range.oninput = () => {
+      qty.value = range.value;
+      update();
+    };
     update();
-    if (restoreFocus) {
-      actionTitle.tabIndex = -1;
-      actionTitle.focus({ preventScroll: true });
+  }
+  function result() {
+    const list = s.players
+      .map((_, i) => ({ i, v: R.score(s, i) }))
+      .sort((a, b) => b.v - a.v);
+    show(
+      list[0].i === 0
+        ? "あなたの街が優勝！"
+        : R.names[list[0].i] + "の街が優勝",
+      list
+        .map(
+          ({ i, v }) =>
+            "<h3>" +
+            (list.findIndex((x) => x.v === v) + 1) +
+            "位　" +
+            R.names[i] +
+            "　" +
+            v.toLocaleString() +
+            " pt</h3>",
+        )
+        .join("") +
+        "<p>所持金＋株の売却額＋建設・増築費＋建物の種類数×100点＋全3種類がそろった地区数×500点</p>" +
+        button("reset", "次の対戦へ", "primary") +
+        button("close", "街を見る"),
+    );
+  }
+  function report() {
+    const r = s.report;
+    show(
+      "チャンスカード",
+      '<div class="card"><small>ROUND ' +
+        r.round +
+        "</small><h2>" +
+        r.title +
+        "</h2><p>" +
+        r.text +
+        "</p></div><p>精算額（配当・誘致込み）　+" +
+        yen(r.gain) +
+        "</p>" +
+        (s.festival
+          ? "<p>" +
+            R.names[s.festival.host] +
+            "のフェスで" +
+            R.names[s.festival.rival] +
+            "から" +
+            yen(s.festival.amount) +
+            "分の観光客が移動</p>"
+          : "") +
+        "<p>カード適用後の所持金　" +
+        yen(me().cash) +
+        "</p>" +
+        button("next", s.done ? "結果を見る" : "次のラウンドへ", "primary"),
+    );
+  }
+  function finishRound() {
+    selected = null;
+    R.end(s);
+    render();
+    report();
+  }
+  function action(value) {
+    const [op, ...args] = value.split(":"),
+      [n, id] = args.map(Number);
+    switch (op) {
+      case "close":
+      case "next":
+        dialog.close();
+        if (s.report) {
+          delete s.report;
+          save();
+          if (s.done) result();
+        }
+        return;
+      case "light":
+        night = !night;
+        board();
+        return;
+      case "view":
+        view = n;
+        selected = null;
+        break;
+      case "pick":
+        selected = selected === n ? null : n;
+        break;
+      case "lot":
+        return lotInfo(n);
+      case "build":
+        if (R.build(s, 0, n, id)) {
+          selected = null;
+          dialog.close();
+        }
+        break;
+      case "stock":
+      case "sell":
+        return stock(n, op === "sell");
+      case "max":
+        $("#qty").value = $("#qty").max;
+        return $("#qty").oninput();
+      case "trade":
+        if (R.trade(s, 0, n, id * Number($("#qty").value))) dialog.close();
+        break;
+      case "rivals":
+        return show(
+          "観光客を誘致",
+          "<p>80円で相手の街に広告を出し、今ラウンドの収入の25%を受け取ります。次の2ラウンドは誘致できません。</p>" +
+            [1, 2]
+              .map((i) =>
+                button(
+                  "block:" + i,
+                  R.names[i] +
+                    "の街から誘致　現在の見込み " +
+                    yen(Math.floor(R.revenue(s.players[i]) / 4)),
+                  "primary",
+                ),
+              )
+              .join(""),
+        );
+      case "block":
+        R.block(s, n);
+        dialog.close();
+        break;
+      case "end":
+        if (!s.used)
+          return show(
+            "建設を見送りますか？",
+            "<p>チャンスカードを引くと、このラウンドの株取引と誘致も終了します。</p>" +
+              button("confirm", "カードを引く", "primary") +
+              button("close", "戻る"),
+          );
+        return finishRound();
+      case "confirm":
+        return finishRound();
+      case "log":
+        return show(
+          "街の履歴",
+          s.log.map((t) => "<p>" + t + "</p>").join("") ||
+            "<p>建設や取引の記録がここに表示されます。</p>",
+        );
+      case "album":
+        return show(
+          "フィギュア図鑑　" + album.length + " / 12",
+          "<p>図鑑は次の対戦にも残ります。この街で同じ地区の3種類をそろえると＋500点。</p><p>達成地区　" +
+            (R.districts(me())
+              .map((l) => l.name)
+              .join("・") || "なし") +
+            '</p><div class="offers album">' +
+            R.figures
+              .map(
+                (f) =>
+                  '<div class="' +
+                  (album.includes(f.id) ? "" : "locked") +
+                  '">' +
+                  model(f.id) +
+                  "<b>" +
+                  f.name +
+                  "</b><small>" +
+                  (R.types(me()).has(f.id)
+                    ? "配置済み"
+                    : album.includes(f.id)
+                      ? "収集済み"
+                      : "未収集") +
+                  "</small></div>",
+              )
+              .join("") +
+            "</div>",
+        );
+      case "help":
+        return show(
+          "遊び方",
+          "<h3>16ラウンドで街の得点を競おう</h3><p>毎回、ショップの1棟を空き区画に置くか、街の建物を選んで最大Lv.3まで増築できます。上の名前で相手の街も見られます。</p><p>辺を接する建物1棟につき、同じ地区なら＋12円、別の地区なら＋4円。基本収入と合計してレベルを掛けます。</p><p>株取引は毎回1回、観光客の誘致は3ラウンドに1回。5・10・15ラウンドには相手がフェスを開き、主催者以外で収入の多い街から収入の15%を獲得します。建設・増築で地区の株価が1円上がります。4ラウンドごとに各地区の収入の25%を持ち株に応じて配当します。</p><p>カードを引くと相手も行動し、収入・配当、カードの順に精算します。</p><h3>得点</h3><p>所持金＋株の売却額＋建設・増築費＋街にある建物1種類につき100点。同じ地区の3種類をそろえると、さらに500点です。進行はこのブラウザに自動保存します。</p>" +
+            button("restart", "新しい対戦"),
+        );
+      case "restart":
+        return show(
+          "新しい対戦",
+          "<p>現在の対戦を終了します。図鑑は残ります。</p>" +
+            button("reset", "最初から遊ぶ", "primary") +
+            button("close", "戻る"),
+        );
+      case "reset":
+        s = R.create();
+        selected = null;
+        view = 0;
+        dialog.close();
+        break;
+      case "result":
+        return result();
     }
+    render();
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-do]");
+    if (b && !b.disabled) action(b.dataset.do);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("g[data-do]") && ["Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      action(e.target.dataset.do);
+    }
+  });
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    action("close");
   };
-  update();
+  render();
+  if (s.report) report();
+  else if (s.done) result();
 })();
