@@ -113,10 +113,12 @@ button.primary { background: var(--mint); border-color: var(--mint); color: #0a2
 button.primary:hover { background: #a3f7e7; }
 summary { cursor: pointer; padding-block: 5px; font-weight: 700; }
 .investment { padding: 3px 8px; border: 1px solid var(--stroke); border-radius: 8px; }
-.market-row { display: grid; grid-template-columns: 1fr auto auto; gap: 5px; align-items: center; padding: 5px 0; border-top: 1px solid #29444e; }
-.market-row strong { color: var(--line); }
-.market-row small { display: block; color: var(--muted); }
-.market-row button { padding-inline: 8px; }
+.trade-fields { display: grid; grid-template-columns: minmax(0, 1fr) 63px; gap: 6px; }
+.trade-fields label { display: grid; gap: 4px; color: var(--muted); font-size: .73rem; }
+.trade-fields select, .trade-fields input { width: 100%; min-width: 0; padding-inline: 5px; }
+.trade-fields input { font: inherit; color: #f6faf7; border: 1px solid var(--stroke); border-radius: 8px; background: #183039; }
+.trade-summary { color: var(--muted); font-size: .75rem; }
+.trade-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-bottom: 6px; }
 .upgrade { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .upgrade select { width: 100%; padding-inline: 5px; }
 .history { font-size: .78rem; padding-block: 5px; }

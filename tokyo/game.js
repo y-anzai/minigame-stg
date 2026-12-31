@@ -1,7 +1,7 @@
 (() => {
-  const { lines, board, people, rounds, workCost, create, rent, assets, arrive, purchase, manage, cpu } = TokyoRules;
+  const { lines, board, people, rounds, workCost, tradeLimit, dividendInterval, create, migrate, dividend, rent, assets, arrive, purchase, manage, cpu } = TokyoRules;
   const $ = id => document.getElementById(id);
-  const money = value => value.toLocaleString("ja-JP") + " 万円";
+  const money = value => value.toLocaleString("ja-JP") + "円";
   const saveKey = "tokyo-property-tour.v1";
   const dialog = $("dialog");
   const actionTitle = $("action-title");
@@ -15,7 +15,7 @@
     if (saved?.players?.length === people.length && saved.properties?.length === board.length
         && saved.market?.length === lines.length && saved.log?.length
         && ["roll", "buy", "manage", "transfer", "finished"].includes(saved.phase)) {
-      state = saved;
+      state = migrate(saved);
       restored = true;
     }
   } catch {}
@@ -55,9 +55,9 @@
     if (!prop) {
       const descriptions = {
         start: "通過するたびに一周ボーナスが入ります。",
-        event: "抽選で選ばれた沿線の券が値上がりまたは値下がりします。",
+        event: "抽選で選ばれた沿線の株価が上下します。",
         transfer: "1マス先と2マス先のどちらへ進むか選べます。",
-        festival: "臨時収入として80万円を受け取ります。",
+        festival: "臨時収入として80円を受け取ります。",
       };
       showDialog("tile", tile.name, `<p>${descriptions[tile.type]}</p>`);
       return;
@@ -70,8 +70,9 @@
   $("help-open").onclick = () => showDialog("help", "遊び方", `<ol>
     <li>サイコロを振って進みます。空き物件は到着したときに購入できます。</li>
     <li>ライバルの物件に止まると利用料を払います。同じ沿線に物件を集めると利用料が上がります。</li>
-    <li>移動後は物件を1件改装するか、沿線券を1枚売買できます。購入や改装でその沿線の券が値上がりします。</li>
-    <li>${rounds}ラウンド終了時に現金・物件・沿線券を合わせた総資産が最も多い人の勝ちです。</li>
+    <li>移動後は物件を1件改装するか、株券を最大${tradeLimit}株売買できます。物件の購入や改装でその沿線の株価が上がります。</li>
+    <li>${dividendInterval}ラウンドごとに、沿線で発生した利用料の25%を保有株数に応じて株主に配当します。</li>
+    <li>${rounds}ラウンド終了時に現金・物件・株券を合わせた総資産が最も多い人の勝ちです。</li>
   </ol><p>すべての金額はゲーム内の値です。</p>`);
   $("reset-open").onclick = () => showDialog("reset", "新しい対戦", "<p>進行中の対戦を終了し、東京駅からやり直します。</p>");
   $("dialog-reset").onclick = () => {
@@ -118,19 +119,19 @@
       controls = button("物件を買う", "buy", "", "primary") + button("見送る", "skip");
     } else {
       title = "投資・改装";
-      detail = "沿線券の売買か物件の改装を1回選べます。";
-      const market = lines.map((line, i) => {
-        const lots = player.units[i];
-        const price = state.market[i];
-        return `<div class="market-row" style="--line:${line.color}">
-          <span><strong>${line.name}</strong><small>${money(price)} · ${lots}枚保有</small></span>
-          <button type="button" data-action="invest" data-value="${i}" aria-label="${line.name}の沿線券を買う" ${player.cash < price || lots >= 6 ? "disabled" : ""}>買う</button>
-          <button type="button" data-action="sell" data-value="${i}" aria-label="${line.name}の沿線券を売る" ${lots === 0 ? "disabled" : ""}>売る</button>
-        </div>`;
-      }).join("");
+      detail = "株券の売買か物件の改装を1回選べます。";
+      const market = lines.map((line, i) => `<option value="${i}">
+          ${line.name} · ${money(state.market[i])}/株 · ${player.units[i]}株保有
+        </option>`).join("");
       const upgrade = state.properties.flatMap((prop, i) => prop?.owner === 0 && prop.level < 3
         ? [`<option value="${i}">${board[i].name} · Lv.${prop.level} → ${prop.level + 1}</option>`] : []);
-      controls = `<details class="investment"><summary>沿線券を売買する</summary>${market}</details>
+      controls = `<details class="investment"><summary>株券を売買する</summary>
+          <div class="trade-fields">
+            <label>沿線<select id="trade-line">${market}</select></label>
+            <label>株数<input id="trade-quantity" type="number" inputmode="numeric" min="1" max="${tradeLimit}" step="1" value="1"></label>
+          </div>
+          <p class="trade-summary" id="trade-summary" aria-live="polite"></p>
+          <div class="trade-buttons">${button("株券を買う", "invest")}${button("株券を売る", "sell")}</div></details>
         ${upgrade.length ? `<div class="upgrade"><select id="upgrade-tile" aria-label="改装する物件">${upgrade.join("")}</select>
           <button type="button" data-action="upgrade" ${player.cash < workCost ? "disabled" : ""}>改装 · ${money(workCost)}</button></div>` : ""}
         ${button("ターンを終える", "pass", "", "primary")}`;
@@ -138,6 +139,28 @@
     actionTitle.textContent = title;
     $("action-detail").textContent = detail;
     $("actions").innerHTML = controls;
+    if ($("trade-line")) {
+      $("trade-line").onchange = updateTrade;
+      $("trade-quantity").oninput = updateTrade;
+      updateTrade();
+    }
+  }
+
+  function updateTrade() {
+    const line = Number($("trade-line").value);
+    const quantity = $("trade-quantity").valueAsNumber;
+    const price = state.market[line];
+    const player = state.players[0];
+    const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= tradeLimit;
+    $("actions").querySelector('[data-action="invest"]').disabled = !valid || player.cash < price * quantity;
+    $("actions").querySelector('[data-action="sell"]').disabled = !valid || player.units[line] < quantity;
+    const current = dividend(state, 0, line);
+    const buyable = Math.min(tradeLimit, Math.max(0, Math.floor(player.cash / price)));
+    const settlement = Math.ceil(state.round / dividendInterval) * dividendInterval;
+    $("trade-summary").textContent = valid
+      ? "取引額 " + money(price * quantity) + " · 購入可能 " + buyable + "株"
+        + " ／ 第" + settlement + "ラウンドの配当見込 " + money(current)
+      : "1〜" + tradeLimit + "株の範囲で入力してください。";
   }
 
   function render() {
@@ -150,7 +173,7 @@
       el.classList.toggle("current", state.players[state.active].pos === i);
       el.style.setProperty("--owner", owner == null ? "transparent" : people[owner].color);
       el.querySelector(".tile-detail").textContent = prop
-        ? (owner === null ? tile.price + "万" : "Lv." + prop.level + " · " + rent(state, i) + "万")
+        ? (owner === null ? tile.price + "円" : "Lv." + prop.level + " · " + rent(state, i) + "円")
         : symbols[tile.type];
       const tokenRow = el.querySelector(".tokens");
       const nextTokens = tokens.join("");
@@ -204,7 +227,9 @@
       if (action === "roll" && state.phase === "roll") arrive(state, 1 + Math.floor(Math.random() * 6));
       else if (action === "transfer" && state.phase === "transfer") arrive(state, Number(value));
       else if (action === "buy" || action === "skip") purchase(state, action === "buy");
-      else manage(state, action, Number(action === "upgrade" ? $("upgrade-tile").value : value));
+      else if (action === "invest" || action === "sell") {
+        if (!manage(state, action, Number($("trade-line").value), $("trade-quantity").valueAsNumber)) return;
+      } else manage(state, action, Number(action === "upgrade" ? $("upgrade-tile").value : value));
     }
     const restoreFocus = document.activeElement === target && event.detail === 0;
     update();
