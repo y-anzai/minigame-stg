@@ -1,5 +1,8 @@
 (() => {
-  const { lines, board, people, rounds, workCost, tradeLimit, dividendInterval, create, migrate, dividend, rent, assets, arrive, purchase, manage, cpu } = TokyoRules;
+  const {
+    lines, board, people, rounds, workCost, tradeLimit, dividendInterval, sharesPerStep,
+    create, migrate, dividend, rent, assets, stockPrice, quoteTrade, affordableShares, arrive, purchase, manage, cpu,
+  } = TokyoRules;
   const $ = id => document.getElementById(id);
   const money = value => value.toLocaleString("ja-JP") + "円";
   const saveKey = "tokyo-property-tour.v1";
@@ -71,8 +74,9 @@
     <li>サイコロを振って進みます。空き物件は到着したときに購入できます。</li>
     <li>ライバルの物件に止まると利用料を払います。同じ沿線に物件を集めると利用料が上がります。</li>
     <li>移動後は物件を1件改装するか、株券を最大${tradeLimit}株売買できます。物件の購入や改装でその沿線の株価が上がります。</li>
+    <li>沿線の保有株数が全員合わせて${sharesPerStep}株の区切りをまたぐたびに、株価が1円動きます。株価の下限は5円です。買いが増えると上がり、売りが増えると下がります。</li>
     <li>${dividendInterval}ラウンドごとに、沿線で発生した利用料の25%を保有株数に応じて株主に配当します。</li>
-    <li>${rounds}ラウンド終了時に現金・物件・株券を合わせた総資産が最も多い人の勝ちです。</li>
+    <li>${rounds}ラウンド終了時に現金・物件・株券の売却額を合わせた総資産が最も多い人の勝ちです。</li>
   </ol><p>すべての金額はゲーム内の値です。</p>`);
   $("reset-open").onclick = () => showDialog("reset", "新しい対戦", "<p>進行中の対戦を終了し、東京駅からやり直します。</p>");
   $("dialog-reset").onclick = () => {
@@ -121,7 +125,7 @@
       title = "投資・改装";
       detail = "株券の売買か物件の改装を1回選べます。";
       const market = lines.map((line, i) => `<option value="${i}">
-          ${line.name} · ${money(state.market[i])}/株 · ${player.units[i]}株保有
+          ${line.name} · ${money(stockPrice(state, i))}/株 · ${player.units[i]}株保有
         </option>`).join("");
       const upgrade = state.properties.flatMap((prop, i) => prop?.owner === 0 && prop.level < 3
         ? [`<option value="${i}">${board[i].name} · Lv.${prop.level} → ${prop.level + 1}</option>`] : []);
@@ -149,18 +153,30 @@
   function updateTrade() {
     const line = Number($("trade-line").value);
     const quantity = $("trade-quantity").valueAsNumber;
-    const price = state.market[line];
     const player = state.players[0];
     const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= tradeLimit;
-    $("actions").querySelector('[data-action="invest"]').disabled = !valid || player.cash < price * quantity;
-    $("actions").querySelector('[data-action="sell"]').disabled = !valid || player.units[line] < quantity;
+    const buy = valid ? quoteTrade(state, line, quantity) : null;
+    const sell = valid && player.units[line] >= quantity ? quoteTrade(state, line, -quantity) : null;
+    $("actions").querySelector('[data-action="invest"]').disabled = !buy || player.cash < buy.total;
+    $("actions").querySelector('[data-action="sell"]').disabled = !sell;
     const current = dividend(state, 0, line);
-    const buyable = Math.min(tradeLimit, Math.max(0, Math.floor(player.cash / price)));
+    const buyable = affordableShares(state, line, player.cash);
     const settlement = Math.ceil(state.round / dividendInterval) * dividendInterval;
-    $("trade-summary").textContent = valid
-      ? "取引額 " + money(price * quantity) + " · 購入可能 " + buyable + "株"
-        + " ／ 第" + settlement + "ラウンドの配当見込 " + money(current)
-      : "1〜" + tradeLimit + "株の範囲で入力してください。";
+    if (!valid) {
+      $("trade-summary").textContent = "1〜" + tradeLimit + "株の範囲で入力してください。";
+      return;
+    }
+    const entries = [
+      "現在の株価 " + money(stockPrice(state, line)) + " · 購入可能 " + buyable + "株",
+      "購入額 " + money(buy.total) + " → 株価 " + money(buy.nextPrice),
+      sell ? "売却額 " + money(sell.total) + " → 株価 " + money(sell.nextPrice) : "",
+      "第" + settlement + "ラウンドの配当見込 " + money(current),
+    ];
+    $("trade-summary").replaceChildren(...entries.filter(Boolean).map(text => {
+      const row = document.createElement("span");
+      row.textContent = text;
+      return row;
+    }));
   }
 
   function render() {

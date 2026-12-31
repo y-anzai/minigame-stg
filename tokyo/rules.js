@@ -42,6 +42,8 @@
   const startBonus = 210;
   const workCost = 110;
   const tradeLimit = 99;
+  const sharesPerStep = 20;
+  const minimumPrice = 5;
   const dividendInterval = 4;
 
   function create() {
@@ -50,26 +52,77 @@
       players: people.map(() => ({ cash: 1200, pos: 0, units: lines.map(() => 0) })),
       properties: board.map(tile => tile.type === "shop" ? { owner: null, level: 1 } : null),
       market: lines.map(line => line.initialPrice),
+      openingShares: lines.map(() => 0),
       lineRent: lines.map(() => 0),
       log: ["東京駅からスタート。あなたの番です。"],
     };
   }
 
   function migrate(state) {
-    if (Array.isArray(state.lineRent)) return state;
-    const previousPrices = state.market;
-    state.market = lines.map((line, i) =>
-      Math.max(5, line.initialPrice + Math.round((previousPrices[i] - 50) / 5)));
-    state.players.forEach(player => {
-      player.cash += player.units.reduce((sum, units, i) =>
-        sum + units * (previousPrices[i] - state.market[i]), 0);
-    });
-    state.lineRent = lines.map(() => 0);
+    if (!Array.isArray(state.lineRent)) {
+      const previousPrices = state.market;
+      state.market = lines.map((line, i) =>
+        Math.max(minimumPrice, line.initialPrice + Math.round((previousPrices[i] - 50) / 5)));
+      state.players.forEach(player => {
+        player.cash += player.units.reduce((sum, units, i) =>
+          sum + units * (previousPrices[i] - state.market[i]), 0);
+      });
+      state.lineRent = lines.map(() => 0);
+    }
+    if (!Array.isArray(state.openingShares)) {
+      if (state.phase === "finished") {
+        state.finalAssets = people.map((_, owner) => assets(state, owner));
+      }
+      state.openingShares = lines.map((_, line) => sharesHeld(state, line));
+    }
     return state;
   }
 
+  function sharesHeld(state, line) {
+    return state.players.reduce((total, player) => total + player.units[line], 0);
+  }
+
+  function rawPrice(state, line, shares) {
+    return state.market[line] + Math.floor(shares / sharesPerStep)
+      - Math.floor(state.openingShares[line] / sharesPerStep);
+  }
+
+  function stockPrice(state, line) {
+    return Math.max(minimumPrice, rawPrice(state, line, sharesHeld(state, line)));
+  }
+
+  function changeMarket(state, line, change) {
+    const current = rawPrice(state, line, sharesHeld(state, line));
+    const next = Math.max(minimumPrice, Math.max(minimumPrice, current) + change);
+    state.market[line] += next - current;
+    return next;
+  }
+
+  function quoteTrade(state, line, shares) {
+    const held = sharesHeld(state, line);
+    const after = held + shares;
+    let total = 0;
+    // Trades on either side of the same price step use the same execution price.
+    for (let position = Math.min(held, after); position < Math.max(held, after); position++) {
+      total += Math.max(minimumPrice, rawPrice(state, line, position));
+    }
+    return { total, nextPrice: Math.max(minimumPrice, rawPrice(state, line, after)) };
+  }
+
+  function affordableShares(state, line, cash, limit = tradeLimit) {
+    const held = sharesHeld(state, line);
+    let quantity = 0;
+    while (quantity < limit) {
+      const price = Math.max(minimumPrice, rawPrice(state, line, held + quantity));
+      if (cash < price) break;
+      cash -= price;
+      quantity++;
+    }
+    return quantity;
+  }
+
   function dividend(state, owner, line) {
-    const totalShares = state.players.reduce((total, player) => total + player.units[line], 0);
+    const totalShares = sharesHeld(state, line);
     if (totalShares === 0) return 0;
     const pool = Math.floor(state.lineRent[line] / 4);
     return Math.floor(pool * state.players[owner].units[line] / totalShares);
@@ -99,8 +152,11 @@
   }
 
   function assets(state, owner) {
+    if (state.finalAssets) return state.finalAssets[owner];
     const player = state.players[owner];
-    return player.cash + player.units.reduce((sum, units, line) => sum + units * state.market[line], 0)
+    const stockValue = player.units.reduce((sum, units, line) => sum + (state.openingShares
+      ? quoteTrade(state, line, -units).total : units * state.market[line]), 0);
+    return player.cash + stockValue
       + state.properties.reduce((sum, prop, i) => prop?.owner === owner
         ? sum + board[i].price + (prop.level - 1) * 80 : sum, 0);
   }
@@ -142,9 +198,9 @@
     } else if (tile.type === "event") {
       const line = Math.floor(random() * lines.length);
       const change = random() < .7 ? 2 : -2;
-      const previous = state.market[line];
-      state.market[line] = Math.max(5, previous + change);
-      record(state, lines[line].name + "の株価が " + previous + " → " + state.market[line] + "円。");
+      const previous = stockPrice(state, line);
+      const next = changeMarket(state, line, change);
+      record(state, lines[line].name + "の株価が " + previous + " → " + next + "円。");
     }
     return true;
   }
@@ -157,7 +213,7 @@
       if (player.cash < tile.price || state.properties[player.pos].owner !== null) return false;
       player.cash -= tile.price;
       state.properties[player.pos].owner = state.active;
-      state.market[tile.line] += 1;
+      changeMarket(state, tile.line, 1);
       record(state, people[state.active].name + "が" + tile.name + "の" + tile.business + "を購入。");
     }
     state.phase = "manage";
@@ -173,21 +229,20 @@
       if (prop?.owner !== state.active || prop.level >= 3 || player.cash < workCost) return false;
       player.cash -= workCost;
       prop.level++;
-      state.market[board[i].line] += 2;
+      changeMarket(state, board[i].line, 2);
       record(state, name + "が" + board[i].name + "を Lv." + prop.level + " に改装。株価 +2円");
     } else if (action === "invest" || action === "sell") {
-      const price = state.market[i];
-      if (!Number.isInteger(price) || !Number.isInteger(quantity) || quantity < 1 || quantity > tradeLimit) return false;
-      const total = price * quantity;
-      if (action === "invest" && player.cash >= total) {
-        player.cash -= total;
-        player.units[i] += quantity;
-      } else if (action === "sell" && player.units[i] >= quantity) {
-        player.cash += total;
-        player.units[i] -= quantity;
-      } else return false;
+      if (!lines[i] || !Number.isInteger(quantity) || quantity < 1 || quantity > tradeLimit) return false;
+      const buying = action === "invest";
+      if (!buying && player.units[i] < quantity) return false;
+      const previous = stockPrice(state, i);
+      const shares = buying ? quantity : -quantity;
+      const { total, nextPrice } = quoteTrade(state, i, shares);
+      if (buying && player.cash < total) return false;
+      player.cash += buying ? -total : total;
+      player.units[i] += shares;
       record(state, name + "が" + lines[i].name + "の株券を" + quantity + "株"
-        + (action === "invest" ? "購入。" : "売却。"));
+        + (buying ? "購入。" : "売却。") + "株価 " + previous + " → " + nextPrice + "円");
     } else if (action !== "pass") return false;
 
     if (state.active === people.length - 1 && state.round % dividendInterval === 0) payDividends(state);
@@ -231,19 +286,22 @@
       return manage(state, "upgrade", upgrades[0]);
     }
     const route = lines.map((_, i) => i).sort((a, b) =>
-      (owned(state, state.active, b) - owned(state, state.active, a)) * 8 + state.market[a] - state.market[b]);
-    const buyLine = route.find(i => player.cash >= state.market[i] + 155);
-    const sale = route.filter(i => player.units[i] > 0).sort((a, b) => state.market[b] - state.market[a])[0];
+      (owned(state, state.active, b) - owned(state, state.active, a)) * 8 + stockPrice(state, a) - stockPrice(state, b));
+    const buyLine = route.find(i => player.cash >= stockPrice(state, i) + 155);
+    const sale = route.filter(i => player.units[i] > 0).sort((a, b) => stockPrice(state, b) - stockPrice(state, a))[0];
     if (player.cash < 100 && sale !== undefined) {
-      const quantity = Math.min(tradeLimit, player.units[sale], Math.ceil((100 - player.cash) / state.market[sale]));
+      const quantity = Math.min(tradeLimit, player.units[sale], Math.ceil((100 - player.cash) / stockPrice(state, sale)));
       return manage(state, "sell", sale, quantity);
     }
     if (state.round < rounds && buyLine !== undefined) {
-      const quantity = Math.min(state.active === 1 ? 8 : 5, Math.floor((player.cash - 155) / state.market[buyLine]));
+      const quantity = affordableShares(state, buyLine, player.cash - 155, state.active === 1 ? 8 : 5);
       return manage(state, "invest", buyLine, quantity);
     }
     return manage(state, "pass");
   }
 
-  globalThis.TokyoRules = { lines, board, people, rounds, workCost, tradeLimit, dividendInterval, create, migrate, dividend, rent, assets, arrive, purchase, manage, cpu };
+  globalThis.TokyoRules = {
+    lines, board, people, rounds, workCost, tradeLimit, dividendInterval, sharesPerStep,
+    create, migrate, dividend, rent, assets, stockPrice, quoteTrade, affordableShares, arrive, purchase, manage, cpu,
+  };
 })();
