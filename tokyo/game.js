@@ -38,6 +38,159 @@
     '">' +
     R.lines[f.line].name +
     "</small>";
+  const signed = (n) => (n >= 0 ? "+" : "") + yen(n);
+  const badge = (f) =>
+    '<span class="trigger ' +
+    f.effect +
+    '">' +
+    f.numbers.join("・") +
+    " <span>" +
+    R.effects[f.effect] +
+    "</span></span>";
+  function effectText(p, lot) {
+    const f = R.figures[lot.id],
+      amount = yen(R.bonus(p, lot));
+    const rule = {
+      blue: "誰が振っても" + amount + "を獲得",
+      green: "自分が振ると" + amount + "を獲得",
+      red: "相手が振ると、その相手から最大" + amount + "を獲得",
+      purple: "自分が振ると、相手全員からそれぞれ最大" + amount + "を獲得",
+    }[f.effect];
+    return (
+      badge(f) +
+      "<p>" +
+      rule +
+      "。" +
+      (f.partner === undefined
+        ? ""
+        : " " +
+          R.figures[f.partner].name +
+          "が1棟増えるごとに＋" +
+          yen(40 * lot.level) +
+          "。") +
+      "</p>"
+    );
+  }
+  function die(n) {
+    const spots = [
+      [],
+      [4],
+      [0, 8],
+      [0, 4, 8],
+      [0, 2, 6, 8],
+      [0, 2, 4, 6, 8],
+      [0, 2, 3, 5, 6, 8],
+    ][n];
+    return (
+      '<span class="die d' +
+      n +
+      '" aria-label="' +
+      n +
+      '">' +
+      Array.from(
+        { length: 9 },
+        (_, k) => '<i class="' + (spots.includes(k) ? "pip" : "") + '"></i>',
+      ).join("") +
+      "</span>"
+    );
+  }
+  function rollSummary(dice) {
+    return (
+      dice.rolls
+        .map(
+          (r, i) =>
+            "<span>" + R.names[i] + " " + r.faces.map(die).join("") + "</span>",
+        )
+        .join("") +
+      "<b>" +
+      signed(dice.net[0]) +
+      " ›</b>"
+    );
+  }
+  function diceBreakdown(dice) {
+    return (
+      dice.rolls
+        .map(({ faces, total, events }, i) => {
+          return (
+            '<section class="breakdown"><h3>' +
+            R.names[i] +
+            "の番 " +
+            faces.map(die).join("") +
+            " 合計 " +
+            total +
+            "</h3>" +
+            (events
+              .map(
+                (e) =>
+                  "<div><span>" +
+                  R.figures[e.id].name +
+                  "<small>" +
+                  (e.source === null ? "銀行" : R.names[e.source]) +
+                  " → " +
+                  R.names[e.owner] +
+                  '</small></span><b class="' +
+                  (e.source === 0 ? "loss" : e.owner === 0 ? "gain" : "") +
+                  '">' +
+                  yen(e.paid) +
+                  "</b></div>",
+              )
+              .join("") || "<small>該当する建物なし</small>") +
+            "</section>"
+          );
+        })
+        .join("") +
+      "<p>収支　" +
+      dice.net.map((n, i) => R.names[i] + " " + signed(n)).join(" ／ ") +
+      "</p>"
+    );
+  }
+  function forecastTable(p) {
+    const max = R.diceCount(p) === 2 ? 12 : 6;
+    return (
+      '<div class="forecast">' +
+      Array.from({ length: max }, (_, k) => {
+        const value = R.netForecast(s, k + 1);
+        return (
+          '<span class="' +
+          (value < 0 ? "fee" : value ? "hit" : "") +
+          '"><b>' +
+          (k + 1) +
+          "</b><small>" +
+          (value > 0 ? "+" + value : value || "—") +
+          "</small></span>"
+        );
+      }).join("") +
+      "</div>"
+    );
+  }
+  function diceGuide() {
+    const p = me();
+    show(
+      "出目と建物の効果",
+      "<p>自分が振ったときの収支です。先に相手への利用料を払ってから、建物のボーナスを受け取ります。支払いは各自の所持金が上限です。</p>" +
+        forecastTable(p) +
+        "<p>出目はサイコロの合計です。街に6棟建てると、1個か2個を選べます。相手もそれぞれ振ります。</p>" +
+        [...R.types(p)]
+          .map((id) => {
+            const f = R.figures[id],
+              lots = p.lots.filter((l) => l?.id === id);
+            return (
+              '<div class="facility"><b>' +
+              f.name +
+              " ×" +
+              lots.length +
+              "</b>" +
+              effectText(p, lots[0]) +
+              (lots.length > 1
+                ? "<small>表示は1棟目。各棟のレベルに応じて発動します。</small>"
+                : "") +
+              "</div>"
+            );
+          })
+          .join("") +
+        button("close", "戻る", "primary"),
+    );
+  }
   function save() {
     album = [...new Set([...album, ...R.types(me())])];
     try {
@@ -70,6 +223,8 @@
   const sea = A.sea(),
     tiles = [A.tile(true), A.tile(false)];
   function board() {
+    let lights = "";
+    const dice = s.dice;
     let base = "",
       fig = "",
       targets = "",
@@ -88,6 +243,20 @@
         tiles[+!!lot] +
         "</g>";
       if (lot) {
+        const hits = dice?.rolls
+          .flatMap((r) => r.events)
+          .filter((e) => e.owner === view && e.n === n);
+        const earned = hits?.reduce((sum, e) => sum + e.paid, 0);
+        if (earned) {
+          lights +=
+            '<g class="lit" transform="translate(' +
+            x +
+            " " +
+            (y + 15) +
+            ')"><path d="M-48 -5L0 18 48 -5" stroke="#fff59e" stroke-width="6" fill="none"/><rect x="-34" y="-5" width="68" height="27" rx="12" fill="#ffe371"/><text y="16" text-anchor="middle" font-size="22" fill="#543e18">+' +
+            earned +
+            "</text></g>";
+        }
         if (selected === null) {
           const height =
             [137, 86, 62, 84, 27, 94, 98, 33, 34, 106, 33, 63][lot.id] +
@@ -161,6 +330,7 @@
       base +
       fig +
       A.harbor(night) +
+      lights +
       targets +
       roofs +
       "</svg>";
@@ -199,11 +369,13 @@
         ? R.names[view] + "の街を見学中"
         : s.done
           ? "対戦終了"
-          : selected !== null
-            ? R.figures[selected].name + "を置く「＋」を選択"
-            : s.used
-              ? "建設完了！ カードを引くと精算します"
-              : "ショップで選ぶか、街の建物をタップして増築";
+          : !s.dice
+            ? "出目が合うと建物が発動！ 相手の番もチャンス"
+            : selected !== null
+              ? R.figures[selected].name + "を置く「＋」を選択"
+              : s.used
+                ? "建設完了！ カードを引くと精算します"
+                : "ショップで選ぶか、街の建物をタップして増築";
     if (!mine) {
       $("#panel").innerHTML =
         "<h2>" +
@@ -223,20 +395,63 @@
       );
       return;
     }
+    if (!s.dice) {
+      const two = R.diceCount(p) === 2;
+      $("#panel").innerHTML =
+        '<div class="title"><h2>自分の出目と収支（円）</h2>' +
+        button("guide", "効果を見る ›", "guide") +
+        "</div>" +
+        forecastTable(p) +
+        '<div class="facilities">' +
+        [...R.types(p)]
+          .map((id) => {
+            const f = R.figures[id];
+            return button(
+              "lot:" + p.lots.findIndex((l) => l?.id === id),
+              model(id) + badge(f) + "<b>" + f.name + "</b>",
+            );
+          })
+          .join("") +
+        "</div>";
+      $("#controls").innerHTML =
+        '<div class="roll-buttons">' +
+        button(
+          "roll:1",
+          die(1) + (two ? "1個振る" : "サイコロを振る"),
+          "primary",
+        ) +
+        (two
+          ? button("roll:2", die(3) + die(4) + "2個振る", "primary double")
+          : "") +
+        "</div>" +
+        '<small class="unlock">' +
+        (two
+          ? "1個なら1〜6、2個なら合計2〜12"
+          : "あと" +
+            (6 - p.lots.filter(Boolean).length) +
+            "棟でサイコロ2個が解放") +
+        "</small>";
+      return;
+    }
     $("#panel").innerHTML =
-      '<div class="title"><h2>フィギュアショップ</h2><small>毎回入れ替え</small></div><div class="offers">' +
+      button("details", rollSummary(s.dice), "roll-summary") +
+      '<div class="title"><h2>フィギュアショップ</h2>' +
+      button("guide", "出目と効果 ›", "guide") +
+      '</div><div class="offers">' +
       s.offers
         .map((id) => {
           const f = R.figures[id];
           return button(
             "pick:" + id,
             model(id) +
-              label(f) +
+              badge(f) +
               "<b>" +
               f.name +
               "</b><strong>" +
               yen(f.cost) +
-              "</strong><small>収入 +" +
+              "</strong><small>" +
+              R.lines[f.line].name +
+              " +" +
               f.rent +
               "円</small>",
             selected === id ? "chosen" : !album.includes(id) ? "fresh" : "",
@@ -279,7 +494,7 @@
       level = lot ? lot.level : 0,
       preview = { lots: p.lots.slice() };
     preview.lots[n] = { id: f.id, level: level + 1 };
-    const can = !view && !s.done && !s.used && level < 3;
+    const can = !view && s.dice && !s.done && !s.used && level < 3;
     show(
       f.name,
       '<div class="detail">' +
@@ -305,6 +520,8 @@
             ? "最高レベル"
             : "") +
         "</div></div>" +
+        (can && level ? "<small>増築後の効果</small> " : "") +
+        effectText(can ? preview : p, can ? preview.lots[n] : lot) +
         (can
           ? button(
               "build:" + n + ":" + f.id,
@@ -424,7 +641,15 @@
         r.title +
         "</h2><p>" +
         r.text +
-        "</p></div><p>精算額（配当・誘致込み）　+" +
+        "</p></div>" +
+        (r.dice
+          ? "<details><summary>サイコロの収支　" +
+            signed(r.dice.net[0]) +
+            "（受取済み）</summary>" +
+            diceBreakdown(r.dice) +
+            "</details>"
+          : "") +
+        "<p>精算額（配当・誘致込み）　+" +
         yen(r.gain) +
         "</p>" +
         (s.festival
@@ -444,7 +669,7 @@
   }
   function finishRound() {
     selected = null;
-    R.end(s);
+    if (R.end(s) === false) return;
     render();
     report();
   }
@@ -460,6 +685,18 @@
           save();
           if (s.done) result();
         }
+        return;
+      case "guide":
+        return diceGuide();
+      case "details":
+        return show(
+          "サイコロの収支",
+          diceBreakdown(s.dice) + button("close", "街に戻る", "primary"),
+        );
+      case "roll":
+        if (!R.roll(s, n)) return;
+        render();
+        $("#panel .roll-summary").classList.add("just-rolled");
         return;
       case "light":
         night = !night;
@@ -541,6 +778,7 @@
                   (album.includes(f.id) ? "" : "locked") +
                   '">' +
                   model(f.id) +
+                  badge(f) +
                   "<b>" +
                   f.name +
                   "</b><small>" +
@@ -557,7 +795,7 @@
       case "help":
         return show(
           "遊び方",
-          "<h3>16ラウンドで街の得点を競おう</h3><p>毎回、ショップの1棟を空き区画に置くか、街の建物を選んで最大Lv.3まで増築できます。上の名前で相手の街も見られます。</p><p>辺を接する建物1棟につき、同じ地区なら＋12円、別の地区なら＋4円。基本収入と合計してレベルを掛けます。</p><p>株取引は毎回1回、観光客の誘致は3ラウンドに1回。5・10・15ラウンドには相手がフェスを開き、主催者以外で収入の多い街から収入の15%を獲得します。建設・増築で地区の株価が1円上がります。4ラウンドごとに各地区の収入の25%を持ち株に応じて配当します。</p><p>カードを引くと相手も行動し、収入・配当、カードの順に精算します。</p><h3>得点</h3><p>所持金＋株の売却額＋建設・増築費＋街にある建物1種類につき100点。同じ地区の3種類をそろえると、さらに500点です。進行はこのブラウザに自動保存します。</p>" +
+          "<h3>16ラウンドで街の得点を競おう</h3><p>まず全員が順番にサイコロを振ります。建物の数字と出目が合うと、通常の収入に加えてボーナスが発生します。青は誰の番でも、緑は自分の番に収入が入ります。赤は出目を出した相手から、紫は自分の番に相手全員から集金します。</p><p>6棟でサイコロ2個が解放され、合計で7以上も狙えます。ショップで買った建物は次のラウンドから出目に反応します。</p><p>毎回、ショップの1棟を空き区画に置くか、街の建物を選んで最大Lv.3まで増築できます。上の名前で相手の街も見られます。</p><p>辺を接する建物1棟につき、同じ地区なら＋12円、別の地区なら＋4円。基本収入と合計してレベルを掛けます。</p><p>株取引は毎回1回、観光客の誘致は3ラウンドに1回。5・10・15ラウンドには相手がフェスを開き、主催者以外で収入の多い街から収入の15%を獲得します。建設・増築で地区の株価が1円上がります。4ラウンドごとに各地区の収入の25%を持ち株に応じて配当します。</p><p>カードを引くと相手も行動し、収入・配当、カードの順に精算します。</p><h3>得点</h3><p>所持金＋株の売却額＋建設・増築費＋街にある建物1種類につき100点。同じ地区の3種類をそろえると、さらに500点です。進行はこのブラウザに自動保存します。</p>" +
             button("restart", "新しい対戦"),
         );
       case "restart":

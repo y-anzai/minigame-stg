@@ -116,6 +116,135 @@
     ["吉祥寺カフェ", 3, 160, 23],
     ["原宿劇場", 3, 230, 32],
   ].map(([name, line, cost, rent], id) => ({ id, name, line, cost, rent }));
+  // Dice payouts are additional to the steady rent and do not dilute dividends.
+  const effects = {
+    blue: "全員の番",
+    green: "自分の番",
+    red: "相手の番",
+    purple: "全員から",
+  };
+  const triggers = [
+    [[7, 8], "purple", 115], // 芝公園タワー
+    [[4, 5], "green", 110, 10],
+    [[8, 9], "red", 100],
+    [[6, 7], "green", 170, 5],
+    [[2, 3], "blue", 42],
+    [[9, 10, 11], "blue", 74],
+    [[6], "purple", 85],
+    [[3, 4], "green", 80, 4],
+    [[1, 2], "blue", 32],
+    [[10, 11, 12], "green", 300, 1],
+    [[3, 5], "red", 44],
+    [[5, 6], "green", 95, 10],
+  ];
+  figures.forEach((f, i) => {
+    const [numbers, effect, bonus, partner] = triggers[i];
+    Object.assign(f, { numbers, effect, bonus, partner });
+  });
+  function diceCount(p) {
+    return p.lots.filter(Boolean).length >= 6 ? 2 : 1;
+  }
+  function bonus(p, lot) {
+    const f = figures[lot.id];
+    const pairs = p.lots.filter(
+      (other) => other && other.id === f.partner,
+    ).length;
+    return (f.bonus + 40 * pairs) * lot.level;
+  }
+  function triggersOn(f, own, total) {
+    return (
+      f.numbers.includes(total) &&
+      (f.effect === "blue" || (own ? f.effect !== "red" : f.effect === "red"))
+    );
+  }
+  // Gross income estimate for comparing possible CPU builds.
+  function forecast(p, total) {
+    return p.lots.reduce((sum, lot) => {
+      if (!lot || !triggersOn(figures[lot.id], true, total)) return sum;
+      return (
+        sum + bonus(p, lot) * (figures[lot.id].effect === "purple" ? 2 : 1)
+      );
+    }, 0);
+  }
+  function expected(p, count) {
+    let sum = 0;
+    for (let n = count; n <= 6 * count; n++) {
+      const combinations = count === 1 ? 1 : 6 - Math.abs(7 - n);
+      sum += combinations * forecast(p, n);
+    }
+    return sum / (count === 1 ? 6 : 36);
+  }
+  function settleDice(players, i, total) {
+    const events = [];
+    // The roller first pays visiting fees. All transfers are capped by available cash.
+    for (const kind of ["red", "blue", "green", "purple"]) {
+      players.forEach((city, owner) => {
+        city.lots.forEach((lot, n) => {
+          if (!lot) return;
+          const f = figures[lot.id];
+          if (f.effect !== kind || !triggersOn(f, i === owner, total)) return;
+          const value = bonus(city, lot);
+          const sources =
+            kind === "red"
+              ? [i]
+              : kind === "purple"
+                ? [0, 1, 2].filter((j) => j !== owner)
+                : [null];
+          for (const source of sources) {
+            const paid =
+              source === null ? value : Math.min(value, players[source].cash);
+            if (source !== null) players[source].cash -= paid;
+            city.cash += paid;
+            events.push({ owner, n, id: f.id, source, paid });
+          }
+        });
+      });
+    }
+    return events;
+  }
+  function netForecast(s, total) {
+    const players = s.players.map(({ cash, lots }) => ({ cash, lots }));
+    settleDice(players, 0, total);
+    return players[0].cash - s.players[0].cash;
+  }
+  function roll(s, count, random = Math.random) {
+    if (
+      s.done ||
+      s.report ||
+      s.dice ||
+      ![1, 2].includes(count) ||
+      count > diceCount(s.players[0])
+    )
+      return false;
+    const before = s.players.map((p) => p.cash);
+    const rolls = s.players.map((p, i) => {
+      const number =
+        i === 0
+          ? count
+          : diceCount(p) === 2 && expected(p, 2) > expected(p, 1)
+            ? 2
+            : 1;
+      const faces = Array.from(
+        { length: number },
+        () => 1 + Math.floor(random() * 6),
+      );
+      const total = faces.reduce((a, b) => a + b, 0);
+      const events = settleDice(s.players, i, total);
+      return { faces, total, events };
+    });
+    const net = s.players.map((p, i) => p.cash - before[i]);
+    s.dice = { rolls, net };
+    record(
+      s,
+      "出目 " +
+        rolls.map((r, i) => names[i] + " " + r.total).join("・") +
+        "　あなたの収支 " +
+        (net[0] >= 0 ? "+" : "") +
+        net[0] +
+        "円",
+    );
+    return true;
+  }
   const names = people.map((p) => p.name);
   function record(s, msg) {
     s.log.unshift(msg);
@@ -184,6 +313,8 @@
     const p = s.players[i];
     if (
       s.done ||
+      !s.dice ||
+      s.report ||
       (!i && s.traded) ||
       !lines[k] ||
       !Number.isInteger(q) ||
@@ -215,6 +346,8 @@
       f = figures[id];
     if (
       s.done ||
+      !s.dice ||
+      s.report ||
       (!i && s.used) ||
       !Number.isInteger(n) ||
       n < 0 ||
@@ -245,6 +378,8 @@
   function block(s, i) {
     if (
       s.done ||
+      !s.dice ||
+      s.report ||
       s.round < s.nextAd ||
       ![1, 2].includes(i) ||
       s.players[0].cash < 80
@@ -325,6 +460,10 @@
   function cpu(s, i) {
     const p = s.players[i];
     const choices = [];
+    const currentEV = Math.max(
+      expected(p, 1),
+      diceCount(p) === 2 ? expected(p, 2) : 0,
+    );
     p.lots.forEach((lot, n) => {
       for (const id of lot ? [lot.id] : s.offers) {
         const f = figures[id];
@@ -337,6 +476,13 @@
           v:
             revenue(test) -
             revenue(p) +
+            0.6 *
+              (Math.max(
+                expected(test, 1),
+                diceCount(test) === 2 ? expected(test, 2) : 0,
+              ) -
+                currentEV) +
+            (f.effect === "red" ? 12 : 0) +
             (types(p).has(id) ? 0 : i === 1 ? 22 : 9) +
             Math.random() * 9,
         });
@@ -358,7 +504,7 @@
     }
   }
   function end(s) {
-    if (s.done) return;
+    if (s.done || !s.dice || s.report) return false;
     const before = s.players[0].cash;
     cpu(s, 1);
     cpu(s, 2);
@@ -401,7 +547,8 @@
     if (s.round % dividendInterval === 0) payDividends(s);
     const gain = s.players[0].cash - before;
     const card = chance(s);
-    s.report = { round: s.round, gain, ...card };
+    s.report = { round: s.round, gain, dice: s.dice, ...card };
+    delete s.dice;
     if (s.round === rounds) {
       s.done = true;
       return;
@@ -416,6 +563,13 @@
   }
   window.TokyoRules = {
     create,
+    netForecast,
+    effects,
+    diceCount,
+    bonus,
+    roll,
+    forecast,
+    expected,
     figures,
     lines,
     names,
